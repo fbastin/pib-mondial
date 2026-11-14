@@ -1870,6 +1870,112 @@ class TestNotebookJulia:
             assert exports == [(data, sorties)] and etapes[-2:] == [(data, sorties), "chiffres_cles"]
 
 
+class TestExportTerre:
+    """Export versionné pour le site Earth : contenu, conversion en parité de pouvoir d'achat, stabilité."""
+
+    @staticmethod
+    def _donnees():
+        lignes = []
+        for code, nom, agregat in (("AAA", "Pays A", False), ("BBB", "Pays B", False), ("WLD", "Monde", True)):
+            for annee in range(2000, 2004):
+                prevision = annee > 2001
+                volume = 100.0 * 1.1 ** (annee - 2000)
+                lignes.append({"country_code": code, "country_name": nom, "year": annee, "is_forecast": prevision,
+                               "is_aggregate": agregat, "GDP_Real_Per_Capita_USD_2015": volume,
+                               "GDP_Real_PPP_Per_Capita_Intl_2021": None if code == "BBB" and annee == 2000
+                               else 2 * volume})
+        unifie = pd.DataFrame(lignes)
+        scenarios = pd.DataFrame([{"country_code": "AAA", "year": annee, "scenario": scenario,
+                                   "pib_reel_par_habitant_usd_2015": 100.0 * 1.1 ** (annee - 2000) * facteur}
+                                  for annee in range(2000, 2006)
+                                  for scenario, facteur in (("central_fmi", 1.0), ("bas", 0.5), ("haut", 1.5),
+                                                            ("crise_mondiale", 0.1))])
+        annees = list(range(1998, 2006))
+        population = pd.DataFrame([[1000 + 10 * i for i in range(8)], [50.4] * 8, [7.0] * 8],
+                                  index=["AAA", "BBB", "ZZZ"], columns=annees)
+        monde = pd.Series([5000 + i for i in range(8)], index=annees)
+        bornes = pd.DataFrame([{"country_code": "AAA", "year": annee, "calibree_basse": 0.9, "calibree_haute": 1.2}
+                               for annee in range(2003, 2006)])
+        return unifie, scenarios, population, monde, bornes
+
+    def _contenu(self, **remplace):
+        from pib import export_terre
+        unifie, scenarios, population, monde, bornes = self._donnees()
+        arguments = {"unifie": unifie, "scenarios": scenarios, "population": population, "monde": monde,
+                     "bornes": bornes, "version": "2026-01-01T00:00:00", **remplace}
+        return export_terre.construire(**arguments)
+
+    def test_bornes_et_agregats(self):
+        c = self._contenu()
+        assert c["population"] == {"debut": 1998, "fin": 2005, "observe_jusqua": 2023, "fourchette_des": 2003,
+                                   "unite": "milliers d'habitants"}
+        assert (c["pib"]["debut"], c["pib"]["fin"], c["pib"]["observe_jusqua"], c["pib"]["horizon_fmi"],
+                c["pib"]["fourchette_des"]) == (2000, 2005, 2001, 2003, 2002)
+        assert set(c["pays"]) == {"AAA", "BBB", "ZZZ"}          # l'agrégat WLD n'est pas un pays
+        assert c["monde"]["pop"] == [5000 + i for i in range(8)]
+
+    def test_population_et_bornes_calibrees(self):
+        a = self._contenu()["pays"]["AAA"]
+        assert a["pop"] == [1000 + 10 * i for i in range(8)]
+        assert a["pop_bas"] == [round(0.9 * p) for p in (1050, 1060, 1070)]
+        assert a["pop_haut"] == [round(1.2 * p) for p in (1050, 1060, 1070)]
+
+    def test_pib_converti_en_parite_de_pouvoir_d_achat(self):
+        """Observé tel quel, puis scénario central multiplié par le rapport PPA / volume (ici 2)."""
+        a = self._contenu()["pays"]["AAA"]
+        assert a["pib"] == [round(200 * 1.1 ** i) for i in range(6)]
+        assert a["pib_bas"] == [round(100 * 1.1 ** i) for i in range(2, 6)]
+        assert a["pib_haut"] == [round(300 * 1.1 ** i) for i in range(2, 6)]
+
+    def test_pays_sans_scenario_ou_sans_pib(self):
+        """Sans scénario : le seul observé, trou initial compris ; hors Banque Mondiale : la seule population."""
+        pays = self._contenu()["pays"]
+        assert pays["BBB"]["pib"] == [None, 220] and "pib_bas" not in pays["BBB"]
+        assert pays["BBB"]["pop"] == [50] * 8 and "pop_bas" not in pays["BBB"]
+        assert set(pays["ZZZ"]) == {"pop"}
+
+    def test_sans_scenarios_ni_bornes(self):
+        c = self._contenu(scenarios=None, bornes=None)
+        assert c["pib"]["fin"] == 2001 and c["pib"]["fourchette_des"] is None
+        assert c["population"]["fourchette_des"] is None
+        assert set(c["pays"]["AAA"]) == {"nom", "pop", "pib"} and c["pays"]["AAA"]["pib"] == [200, 220]
+
+    def test_fichier_stable_et_relisible(self, tmp_path):
+        """Les mêmes données réécrivent le même fichier : le site n'y voit pas une mise à jour."""
+        from pib import export_terre
+        chemin = str(tmp_path / "export" / "terre.json")
+        contenu = self._contenu()
+        assert export_terre.ecrire(contenu, chemin) is True
+        assert export_terre.ecrire(self._contenu(), chemin) is False
+        with open(chemin, encoding="utf-8") as f:
+            assert json.load(f) == contenu
+        assert export_terre.ecrire(self._contenu(version="2026-06-01T00:00:00"), chemin) is True
+
+    def test_derniere_edition_du_weo(self, tmp_path):
+        from pib import export_terre
+        assert export_terre.derniere_edition_weo(str(tmp_path)) is None
+        os.makedirs(tmp_path / "raw" / "weo_archive")
+        pd.DataFrame({"edition": ["F2025", "S2026", "F2026"]}).to_csv(tmp_path / "raw" / "weo_archive" / "index.csv",
+                                                                      index=False)
+        assert export_terre.derniere_edition_weo(str(tmp_path)) == "octobre 2026"
+
+    def test_dans_la_chaine(self, tmp_path, monkeypatch):
+        """Une fois, sur le rapport de référence, après les rapports."""
+        import sys
+        import produire_rapports
+        data = str(tmp_path / "data")
+        os.makedirs(os.path.join(data, "plus_recent"))
+        etapes = []
+        monkeypatch.setattr(produire_rapports, "lancer", lambda module, *a: etapes.append((module, a)))
+        monkeypatch.setattr(sys, "argv", ["produire_rapports.py", "--sans-editions-api", "--sans-millesimes-bm",
+                                          "--sans-notebook-julia", "--data-dir", data,
+                                          "--output-dir", str(tmp_path / "outputs")])
+        produire_rapports.main()
+        exports = [(i, a) for i, (module, a) in enumerate(etapes) if module == "export_terre"]
+        assert len(exports) == 1 and exports[0][1] == ("--data-dir", data)
+        assert exports[0][0] > max(i for i, (module, _) in enumerate(etapes) if module == "build_results_page")
+
+
 class TestPopulationONU:
     """
     Erreurs passées des projections de population de l'ONU, et bornes calibrées pour

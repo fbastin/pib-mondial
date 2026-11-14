@@ -17,6 +17,7 @@ Calcul
 
 Export
     scenarios              scénarios de PIB par habitant et de population jusqu'en 2050, pour le trafic
+    export_terre           population et PIB par habitant, pour le site Earth (export/terre.json, versionné)
     cas_de_crise           une récession mondiale dans les prévisions (hors chaîne)
     millesimes_bm          éditions archivées des WDI : révisions du réalisé
 

@@ -5,6 +5,15 @@ L'usage courant est décrit dans le `README.md`, la méthode dans `documentation
 
 ---
 
+## 🌍 Export pour le Site Earth (14 Novembre 2026)
+
+Le site pédagogique [Earth](https://github.com/fbastin/Earth) reçoit une vue « Population » : pays coloriés sur le globe, trajectoire de chaque pays avec sa fourchette. Ses données viennent d'ici.
+
+- **Nouveau module `pib.export_terre`**, dernière étape de données de la chaîne : il écrit `export/terre.json`, par pays, la population de 1950 à 2050 (ONU, variante médiane, bornes calibrées de `pib.population`) et le PIB par habitant en volume de 2000 à 2050, en parité de pouvoir d'achat (observé, FMI, long terme ; scénarios `bas` et `haut`).
+- **Premier fichier produit qui soit versionné.** Le site, statique, en embarque une copie et demande à chaque chargement celui de la branche principale ; il prend le plus récent d'après `version`. Pousser le fichier met donc le site à jour, sans y toucher.
+- **`version` est la date d'extraction du rapport**, non celle de l'export : sinon chaque relance aurait modifié le fichier, et le site aurait cru à des données nouvelles.
+- **Population de l'ONU plutôt que celle du pipeline :** celle-ci ne commence qu'en 2000 et change de source à l'horizon du FMI ; la série de l'ONU est d'un seul tenant depuis 1950. Les bornes calibrées sont des ratios à la variante médiane, ils s'y appliquent tels quels.
+
 ## 📓 Le Notebook Julia Exporté par la Chaîne (17 Octobre 2026)
 
 Après la relance d'octobre, `outputs/gdp_analysis_notebook_julia.html` montrait encore l'édition d'avril : `produire_rapports.py` ne l'exportait pas, et rien ne le signalait. Régénéré à la main le 17 octobre (France 2031 : 4 047 Md$ au lieu de 4 116), il fait désormais partie de la chaîne.

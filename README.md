@@ -41,6 +41,7 @@ pib-mondial/
 │   ├── long_terme.py             #   Évaluation : fourchettes au-delà de l'horizon du FMI (trajectoires prolongées)
 │   ├── population.py             #   Évaluation : erreurs passées des projections de population de l'ONU, bornes calibrées
 │   ├── scenarios.py              #   Export : scénarios de PIB et de population jusqu'en 2050, pour le trafic
+│   ├── export_terre.py           #   Export : population et PIB par habitant par pays, pour le site Earth
 │   ├── tirages.py                #   Export : trajectoires conjointes de tous les pays, pour agréger des marchés
 │   ├── chiffres_cles.py          #   Documentation : chiffres cités qui ont changé après une relance, et où
 │   ├── cas_de_crise.py           #   Évaluation : une récession mondiale (2009, 2020) dans les prévisions
@@ -59,6 +60,8 @@ pib-mondial/
 │   ├── processed/                # Rapport de référence : séries, synthèse, évaluation
 │   ├── plus_recent/              # Rapport le plus récent, s'il diffère
 │   └── extraction_metadata.json  # Provenance du rapport de référence
+├── export/
+│   └── terre.json                # Export versionné pour le site Earth (population, PIB par habitant)
 ├── outputs/                      # Livrables du rapport de référence
 │   └── plus_recent/              # Livrables du rapport le plus récent
 ├── HISTORIQUE.md                 # Journal des défauts corrigés et des choix de méthode
@@ -69,6 +72,8 @@ pib-mondial/
 ```
 
 **Versionné ou régénéré.** Le dépôt ne versionne que le code, la documentation et les sources qui ne se re-téléchargent pas par script : `data/raw/WEOhistorical.xlsx` (le site du FMI refuse les scripts), son complément `data/raw/weo_editions_api.csv`, et l'archive des éditions complètes du WEO et de leurs métadonnées, `data/raw/weo_archive/`, que l'API ne sert plus une fois l'édition suivante parue. Tout le reste — `data/processed/`, `data/plus_recent/`, `data/extraction_metadata.json`, `data/raw/gdp_imf_weo_raw.json`, `outputs/` — se régénère par `python produire_rapports.py` et n'est pas versionné.
+
+**Une exception : `export/terre.json`.** Régénéré lui aussi par la chaîne, il est versionné parce qu'il est lu à distance : le site pédagogique [Earth](https://github.com/fbastin/Earth) en embarque une copie et, à chaque chargement, demande à GitHub celui de la branche principale, pour prendre le plus récent des deux. Après une relance, le valider et le pousser suffit donc à mettre à jour le site (voir *Export pour le site Earth*).
 
 ---
 
@@ -117,6 +122,7 @@ Les chiffres suivis (`docs/chiffres_cles.json`) ne couvrent pas tout : les autre
 | Erreurs passées des projections de population de l'ONU, bornes calibrées | `python -m pib.population` |
 | Scénarios de PIB et de population jusqu'en 2050, pour le projet trafic | `python -m pib.scenarios [--annee-fin 2050]` |
 | Trajectoires conjointes de tous les pays, pour agréger des marchés | `python -m pib.tirages` |
+| Export versionné pour le site Earth (`export/terre.json`) | `python -m pib.export_terre` |
 | Cas d'étude d'une récession mondiale (hors chaîne) | `python -m pib.cas_de_crise --annee 2009 [--trafic]` |
 | Éditions archivées des WDI : collecte, puis révisions du réalisé | `python -m pib.millesimes_bm --collecter` ; `python -m pib.millesimes_bm --data-dir data` |
 | Graphiques et tableau de bord | `python -m pib.visualize_gdp` |
@@ -438,6 +444,8 @@ Pour le Canada, le PIB par habitant de 2031 va de 43 492 $ (bas) à 51 557 $ (ha
 - **Pour les pays de plus de 5 millions d'habitants, la population a dépassé les projections :** −2,0 % d'erreur médiane à 10 ans, −4,6 % à 20 ans (projeté / estimé − 1). Royaume-Uni à 20 ans : −8 à −10 % selon la révision ; Canada : −3 à −8 %.
 - **Bornes calibrées :** multiplicateurs des bornes de l'ONU par côté, horizon, classe de taille et tiers de largeur de ces bornes (jamais inférieurs à 1). Pour les grands pays aux bornes étroites, comme le Canada, le côté haut est multiplié par 2 à 2,4 au-delà de 10 ans, le côté bas reste celui de l'ONU au-delà de 20 ans. Estimées sur les révisions 1998-2008, elles contiennent 81 à 86 % des erreurs des révisions 2010-2022, contre 25 à 57 % pour celles de l'ONU.
 - **Canada en 2050 :** 41,9 à 56,8 millions, au lieu de 41,9 à 51,3, autour de 46,4. Dans les scénarios : `population_millions_basse_calibree`, `population_millions_haute_calibree`.
+
+**Export pour le site Earth** (`pib.export_terre`, `export/terre.json`). Par pays (code ISO3), pour la vue « Population » du site : la population de 1950 à 2050 (variante médiane de l'ONU, d'un seul tenant, en milliers) avec ses bornes calibrées à partir de 2025, et le PIB par habitant en volume de 2000 à 2050, en dollars internationaux constants de 2021 (observé, FMI, puis long terme), avec les scénarios `bas` et `haut`. Les scénarios, en dollars constants au taux de change, sont convertis par le rapport des deux volumes à la dernière année observée : il est le même à toute date, les deux séries ayant la même croissance. Le champ `version` est la date d'extraction du rapport de référence : le site compare les versions pour choisir entre sa copie et celle du dépôt, et une relance sur les mêmes données réécrit le même fichier, octet pour octet. Le champ `format` change si la structure change ; le site ignore un format qu'il ne connaît pas.
 
 **Trajectoires conjointes pour agréger des marchés** (`pib.tirages`, `scenarios_pib_tirages.csv`). Les bornes `bas` et `haut` sont calculées pays par pays : leur somme sur plusieurs marchés n'a pas de probabilité connue. Les 61 tirages rejouent chacun une édition passée du WEO (avril 1990 à octobre 2020, sauf avril 2020, qui ne projetait pas au-delà de 2021), par le rééchantillonnage de Schaake. Chaque pays garde exactement sa fourchette (10 % des tirages sous `bas`, 10 % au-dessus de `haut`), mais un tirage donne à chaque pays son rang dans cette édition : les crises communes restent communes.
 - **Pour tous les pays ensemble,** la somme des bornes exagère nettement : en 2050, de 56 à 115 % de la trajectoire centrale, contre 70 à 105 % pour les tirages (2031 : 85 à 106 %, contre 91 à 101 %).

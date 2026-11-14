@@ -7,8 +7,9 @@ Chaîne complète en une commande : collecte et calcul (`pib.gdp_pipeline`), ajo
 éditions archivées des WDI de la Banque Mondiale (`pib.millesimes_bm`), puis, pour
 chaque rapport produit — la référence, et le cas échéant le plus récent, dans
 `plus_recent/` —, évaluation des prévisions et de leurs révisions, fourchettes au-delà de
-l'horizon du FMI et scénarios pour le trafic, graphiques et page de résultats. Le notebook
-Julia est ensuite exporté en HTML, si son noyau Jupyter est installé.
+l'horizon du FMI et scénarios pour le trafic, graphiques et page de résultats. L'export pour le
+site Earth (`export/terre.json`, versionné) est ensuite réécrit, et le notebook Julia exporté en
+HTML, si son noyau Jupyter est installé.
 
     python produire_rapports.py
 
@@ -125,6 +126,8 @@ def main():
             lancer("millesimes_bm", "--data-dir", data_dir)
             lancer("visualize_gdp", "--data-dir", data_dir, "--output-dir", output_dir)
             lancer("build_results_page", "--data-dir", data_dir, "--output-dir", output_dir)
+        # Export versionné pour le site Earth, tiré du rapport de référence
+        lancer("export_terre", "--data-dir", args.data_dir)
         # Le notebook Julia ne lit que le rapport de référence
         if not args.sans_notebook_julia:
             exporter_notebook_julia(args.data_dir, args.output_dir)
