@@ -198,6 +198,26 @@ mkdir -p build && pdflatex -output-directory=build docs/documentation_gdp.tex \
    - *WEO Historical Forecasts Database* (`data/raw/WEOhistorical.xlsx`), téléchargée à la main : toutes les éditions depuis 1990 ;
    - API SDMX (`api.imf.org`) : éditions plus récentes que le classeur, ajoutées automatiquement (voir *Évaluer la qualité des prévisions*).
 
+4. **Nations unies — World Population Prospects** : révision 2024 pour les scénarios de population, révisions 1998 à 2022 pour mesurer les erreurs passées des projections (`pib.population`).
+
+5. **OCDE — Perspectives économiques n° 117, scénario de long terme** (API SDMX) : PIB potentiel par habitant, pour prolonger les scénarios au-delà de l'horizon du FMI (`pib.scenarios`).
+
+### Licences des données
+
+Les données restent soumises aux conditions de leurs sources. Le dépôt en redistribue une partie : les prévisions d'époque du FMI (`data/raw/WEOhistorical.xlsx`, `data/raw/weo_editions_api.csv`, `data/raw/weo_archive/`) et l'export `export/terre.json`, qui mêle les cinq sources. Conditions vérifiées le 14 novembre 2026 :
+
+| Source | Conditions | Attribution |
+|---|---|---|
+| Banque Mondiale, World Development Indicators | CC BY 4.0, pour le jeu entier et pour chacun des sept indicateurs collectés | World Bank, World Development Indicators : https://datacatalog.worldbank.org/search/dataset/0037712/World-Development-Indicators |
+| FMI, World Economic Outlook | Pas de licence ouverte : les [conditions du FMI](https://www.imf.org/en/about/copyright-and-terms) permettent la copie, les travaux dérivés et la redistribution avec attribution ; toute transformation doit être signalée, rien ne doit laisser croire à une caution du FMI, et la réutilisation commerciale exige son accord (copyright@imf.org) | Source: International Monetary Fund, World Economic Outlook Database, https://www.imf.org/en/Publications/WEO |
+| Nations unies, World Population Prospects | CC BY 3.0 IGO | United Nations, Department of Economic and Social Affairs, Population Division (2024). World Population Prospects 2024, Online Edition : https://population.un.org/wpp/ |
+| OCDE, Perspectives économiques | CC BY 4.0 selon les conditions générales de l'OCDE pour ce qu'elle publie depuis le 1ᵉʳ juillet 2024 ; la mention propre au jeu de données n'a pas été relue | OECD (2025), OECD Economic Outlook No. 117, long-term baseline projections |
+
+- **Les séries produites ici ne sont pas celles des sources.** Niveaux de la Banque Mondiale raccordés aux prévisions du FMI, volumes prolongés, fourchettes, scénarios : ce sont des transformations, décrites dans *Méthode*. Aucun de ces organismes ne les cautionne.
+- **Usage commercial.** Tout ce qui dérive des données du FMI — prévisions, fourchettes, scénarios, `export/terre.json` — demande son accord pour un usage commercial.
+- **Collecte.** Les conditions du FMI interdisent le téléchargement en masse par des moyens automatisés sans autorisation. Le pipeline interroge ses interfaces publiques (DataMapper, SDMX), quelques requêtes par relance ; le classeur des prévisions d'époque est téléchargé à la main.
+- **Le code** est sous licence MIT (voir *Licence*), qui ne s'étend pas aux données.
+
 ---
 
 ## 📐 Méthode
@@ -583,3 +603,9 @@ Chaque invariant est **validé par mutation** : le défaut correspondant, réint
 ## 📜 Historique
 
 `HISTORIQUE.md` retrace les défauts corrigés et les choix de méthode, avec leurs raisons ; `docs/documentation_gdp.pdf` en donne la version de référence.
+
+---
+
+## ⚖️ Licence
+
+Le code et les textes du projet (`pib/`, `produire_rapports.py`, `miroir.py`, notebooks, tests, documentation) sont sous licence MIT : voir [LICENSE](LICENSE). Les données de `data/` et `export/terre.json` restent soumises aux conditions de leurs sources, détaillées dans *Licences des données*.
