@@ -5,6 +5,18 @@ L'usage courant est décrit dans le `README.md`, la méthode dans `documentation
 
 ---
 
+## 🔍 Population : Contrôle Hors Échantillon sans Années Communes (20 Décembre 2026)
+
+Suite de l'entrée précédente, qui laissait à faire une échelle propre à chaque pays. Essayée hors échantillon, elle n'apporte rien ; l'essai a montré que le contrôle lui-même mélangeait calage et test.
+
+- **Une coupure en 2010** (`COUPURE_HORS_ECHANTILLON`). Toutes les erreurs se mesurent sur les estimations de la révision 2024 : calées sur les révisions 1998-2008 à tous leurs horizons, les bornes avaient déjà vu les croissances réalisées de 2010 à 2024 sur lesquelles on jugeait ensuite les révisions 2010-2022. Le calage ne retient plus que les années jusqu'en 2010. La couverture ne baisse pas : 86 à 89 % selon l'horizon (87,3 % en tout), contre 85 à 88 % ; 73 à 77 % pour l'ONU. Le calage n'atteint plus que 6 ans d'horizon dans au moins 4 révisions : au-delà, le contrôle juge aussi le prolongement des multiplicateurs, qui tient (89 % de 11 à 15 ans). Les bornes publiées ne changent pas.
+- **Échelle propre à chaque pays : non retenue.** Tirée des erreurs connues en 2010 (80e centile de ses écarts rapportés à ceux de sa cellule, rapprochée de 1 par un poids de 0,25 à 1), elle semblait réduire le score d'intervalle des révisions 2010-2022 (largeur, plus dix fois la distance des erreurs qui sortent de la fourchette) de 3 à 4 %. Mais elle resserrait surtout les fourchettes, trop larges hors échantillon. À couverture égale, en resserrant d'autant la calibration commune, le gain tombe à 0,8 % au poids 0,25 et devient une perte au-delà (+1,3 % au poids 0,5, +6 % au poids 0,75). Même conclusion en coupant en 2008 ou en 2012. La médiane des écarts au lieu du 80e centile fait pire.
+- **Des bornes un peu prudentes.** Les révisions de l'ONU se trompent de moins en moins : à 1 ou 2 ans, l'écart médian passe de 0,56 demi-largeur (révision 1998) à 0,37 (2022). Les bornes calées sur toutes les révisions contiennent 78 % des erreurs de 1998-2006, 84 % de celles de 2008-2022. Un facteur de récence (80e centile des écarts des deux ou trois dernières révisions, rapporté à celui de toutes, aux horizons courts) n'est pas retenu : calé en 2008 ou en 2010, il valait 1 et n'aurait pas prévu la baisse ; calé en 2012 ou 2015, il aidait (81 à 86 % de couverture au lieu de 86 à 87 %). Aujourd'hui, il reposerait sur les années 2018 à 2024, que les prochains recensements peuvent encore réviser.
+
+256 tests ; quatre mutations de la coupure (calage sur toutes les révisions, sur toutes les années des révisions antérieures, test sur toutes les révisions, sur les années postérieures à la coupure), rattrapées, comme les onze précédentes.
+
+---
+
 ## 👥 Bornes de Population Calibrées sur la Croissance (20 Décembre 2026)
 
 Revue après la mise en ligne de la vue « Population » d'Earth : dès 2025, un an après la dernière estimation, la borne haute calibrée dépassait +10 % pour 91 pays sur 237. Allemagne +14 %, Singapour +59 %, Macao −51 à +86 %. Les scénarios du projet trafic recevaient les mêmes bornes : le Canada passait de 41,3 millions observés en 2024 à 40,4 – 44,0 millions en 2025.

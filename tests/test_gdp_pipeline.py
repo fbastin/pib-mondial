@@ -2186,7 +2186,7 @@ class TestPopulationONU:
         calage = self._z(np.linspace(-2, 3, 101))                              # révisions 2000 à 2008
         suivantes = pd.DataFrame([dict(classe_taille="c", tiers_largeur="moyenne", horizon=h, revision=2010, z=z,
                                        dedans=abs(z) <= 1) for h in range(1, 11) for z in (-3.0, 0.0, 0.5, 2.0, 4.0)])
-        t = hors_echantillon(pd.concat([calage, suivantes]), calage=2008).set_index("groupe")
+        t = hors_echantillon(pd.concat([calage, suivantes]), coupure=2010).set_index("groupe")
         assert t.loc[TOUS, "cas"] == 50
         assert t.loc[TOUS, "part_sous_basse"] == pytest.approx(0.2)            # −3 < −1,5
         assert t.loc[TOUS, "part_au_dessus_haute"] == pytest.approx(0.2)       # 4 > 2,5
@@ -2200,8 +2200,20 @@ class TestPopulationONU:
         calage = self._z(np.linspace(-2, 3, 101))                              # borne haute : 2,5 demi-largeurs
         suivantes = pd.DataFrame([dict(classe_taille="c", tiers_largeur="moyenne", horizon=h, revision=r, z=2.6, dedans=False)
                                   for h in range(1, 11) for r in (2010, 2012) for _ in range(200)])
-        t = hors_echantillon(pd.concat([calage, suivantes]), calage=2008).set_index("groupe")
+        t = hors_echantillon(pd.concat([calage, suivantes]), coupure=2010).set_index("groupe")
         assert t.loc[TOUS, "part_au_dessus_haute"] == pytest.approx(1.0)
+
+    def test_hors_echantillon_sans_annee_commune(self):
+        """Les années postérieures à la coupure des révisions anciennes n'entrent ni dans le calage ni dans le test."""
+        from pib.population import hors_echantillon, TOUS
+        calage = self._z(np.linspace(-2, 3, 101))
+        suivantes = pd.DataFrame([dict(classe_taille="c", tiers_largeur="moyenne", horizon=h, revision=2010, z=z,
+                                       dedans=abs(z) <= 1) for h in range(1, 11) for z in (-3.0, 0.0, 0.5, 2.0, 4.0)])
+        tardives = pd.DataFrame([dict(classe_taille="c", tiers_largeur="moyenne", horizon=h, revision=r, z=50.0, dedans=False)
+                                 for r in range(2000, 2010, 2) for h in range(1, 11) if r + h > 2010 for _ in range(300)])
+        t = hors_echantillon(pd.concat([calage, suivantes, tardives]), coupure=2010).set_index("groupe")
+        assert t.loc[TOUS, "cas"] == 50
+        assert t.loc[TOUS, "part_au_dessus_haute"] == pytest.approx(0.2)
 
     def test_synthese_niveau_et_croissance(self):
         """La part dans les bornes de l'ONU, pour le niveau et pour la croissance, chacune de son côté."""

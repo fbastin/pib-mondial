@@ -30,14 +30,18 @@ confrontées aux estimations de la révision 2024 jusqu'à 2023, soit jusqu'à 2
   bornes de l'ONU sont déjà larges et pas assez les autres. Il est fixé une fois par pays,
   d'après le rang moyen de la largeur de ses bornes sur les horizons `H_TIERS` : un tiers
   recalculé à chaque horizon faisait sauter les bornes d'un pays d'une année à l'autre.
+  Une échelle propre à chaque pays, tirée de ses erreurs passées, ne les améliore pas hors
+  échantillon : la persistance des erreurs d'un pays est trop faible.
   Lissés par k(h) = a + b · (h + 1)^c, ajustés sur les horizons qu'atteignent au moins
   `REVISIONS_MIN` révisions, les multiplicateurs ne descendent jamais sous 1 : on élargit
   les bornes de l'ONU, on ne les resserre pas. Les révisions évaluables couvrent une période
   d'immigration forte, qui ne dit rien du risque inverse.
 - **Bornes qui ne se resserrent pas :** l'écart de chaque borne à la médiane ne diminue
   jamais d'une année à la suivante. Les bornes de l'ONU se resserrent parfois (7 pays).
-- **Hors échantillon :** calées sur les révisions jusqu'à `CALAGE_HORS_ECHANTILLON`, les bornes
-  sont confrontées aux erreurs des révisions suivantes.
+- **Hors échantillon :** calées sur ce que l'on savait en `COUPURE_HORS_ECHANTILLON` (révisions
+  antérieures, années réalisées jusque-là), les bornes sont confrontées aux erreurs des révisions
+  suivantes. Toutes les erreurs se mesurent sur les estimations de la révision actuelle : sans
+  cette coupure, calage et test partageraient les mêmes années réalisées.
 - **Classes de taille :** plus de 5 millions d'habitants, ou moins, selon la population
   que donnait la révision pour son année. Les petits pays portent les plus fortes
   révisions de la population de départ (Bhoutan, Érythrée, Qatar).
@@ -61,10 +65,10 @@ Sorties dans `data/processed/` :
 - `population_projection_positions.csv` : par révision et pays, l'écart de croissance de
   l'horizon `H_POSITIONS` en demi-largeurs des bornes de l'ONU (`z`), dont `pib.tirages` tire
   la dépendance entre pays de ses trajectoires de population ;
-- `population_bounds_out_of_sample.csv` : part des erreurs des révisions postérieures à
-  `CALAGE_HORS_ECHANTILLON` contenues dans les bornes de l'ONU et dans les bornes calibrées
-  sur les révisions antérieures, sous la borne basse et au-dessus de la haute, par tranche
-  d'horizon et par cellule (classe de taille et tiers de largeur).
+- `population_bounds_out_of_sample.csv` : part des erreurs des révisions de
+  `COUPURE_HORS_ECHANTILLON` et après contenues dans les bornes de l'ONU et dans les bornes
+  calibrées sur ce que l'on savait alors, sous la borne basse et au-dessus de la haute, par
+  tranche d'horizon et par cellule (classe de taille et tiers de largeur).
 
     python -m pib.population --data-dir data
 """
@@ -104,8 +108,9 @@ FICHIER_POSITIONS = "population_projection_positions.csv"
 FICHIER_HORS_ECHANTILLON = "population_bounds_out_of_sample.csv"
 # Horizons sur lesquels se range la largeur des bornes de l'ONU de chaque pays, pour fixer son tiers
 H_TIERS = range(1, 26)
-# Dernière révision des bornes calées pour le contrôle hors échantillon ; les suivantes servent de test
-CALAGE_HORS_ECHANTILLON = 2008
+# Coupure du contrôle hors échantillon : calage sur les révisions antérieures et les années jusqu'à
+# celle-ci, test sur les révisions de cette année et après
+COUPURE_HORS_ECHANTILLON = 2010
 TRANCHES_HORIZON = ((1, 2), (3, 5), (6, 10), (11, 15))
 # Horizon des positions passées dont les trajectoires conjointes tirent leur dépendance entre pays
 H_POSITIONS = 5
@@ -379,15 +384,17 @@ def bornes_par_pays(actuelle: pd.DataFrame, calibration: pd.DataFrame) -> pd.Dat
             .drop(columns=["log_basse", "log_haute"]).reset_index(drop=True))
 
 
-def hors_echantillon(m: pd.DataFrame, calage: int = CALAGE_HORS_ECHANTILLON) -> pd.DataFrame:
+def hors_echantillon(m: pd.DataFrame, coupure: int = COUPURE_HORS_ECHANTILLON) -> pd.DataFrame:
     """
-    Bornes calées sur les révisions jusqu'à `calage`, confrontées aux erreurs de croissance des
-    révisions suivantes : par tranche d'horizon (`TRANCHES_HORIZON`), pour l'ensemble et par
-    cellule (classe de taille et tiers de largeur), cas, part dans les bornes de l'ONU, part dans
-    les bornes calibrées, sous la borne basse calibrée, au-dessus de la haute.
+    Bornes calées sur les erreurs des révisions antérieures à `coupure` pour les années jusqu'à
+    `coupure`, confrontées aux erreurs de croissance des révisions de `coupure` et après : les
+    croissances réalisées du calage et du test ne partagent aucune année. Par tranche d'horizon
+    (`TRANCHES_HORIZON`), pour l'ensemble et par cellule (classe de taille et tiers de largeur),
+    cas, part dans les bornes de l'ONU, part dans les bornes calibrées, sous la borne basse
+    calibrée, au-dessus de la haute.
     """
-    calibration = multiplicateurs(m[m["revision"] <= calage])
-    t = m[m["revision"] > calage].merge(calibration[["classe_taille", "tiers_largeur", "horizon", "k_bas", "k_haut"]],
+    calibration = multiplicateurs(m[(m["revision"] < coupure) & (m["revision"] + m["horizon"] <= coupure)])
+    t = m[m["revision"] >= coupure].merge(calibration[["classe_taille", "tiers_largeur", "horizon", "k_bas", "k_haut"]],
                                         on=["classe_taille", "tiers_largeur", "horizon"])
     t = t.assign(sous=t["z"] < -t["k_bas"], dessus=t["z"] > t["k_haut"])
 
@@ -440,7 +447,7 @@ def main():
                  + vue[["groupe", "horizon", "cas", "revisions", "p10", "p90", "part_dans_bornes_onu", "croissance_p10",
                         "croissance_p90", "onu_bas_pct", "onu_haut_pct", "part_croissance_dans_bornes_onu"]]
                  .round(2).to_string(index=False) + "\n"
-                 + f"Hors échantillon (calé jusqu'en {CALAGE_HORS_ECHANTILLON}) :\n"
+                 + f"Hors échantillon (calé sur ce que l'on savait en {COUPURE_HORS_ECHANTILLON}) :\n"
                  + controle.round(3).to_string(index=False) + "\n"
                  + calibration[calibration["horizon"].isin([1, 5, 10, 20, 26])]
                  [["classe_taille", "tiers_largeur", "horizon", "cas", "k_bas_observe", "k_bas", "k_haut_observe", "k_haut",
