@@ -178,34 +178,37 @@ Les bornes `bas` et `haut` sont calculées **pays par pays**. Additionner la bor
 **Limites :**
 - **61 tirages, dont des paires voisines.** Les éditions d'avril et d'octobre d'une même année sont très proches : cela fait une trentaine d'épisodes indépendants. Les quantiles d'un agrégat se lisent à quelques points près ; d'où les intervalles du fichier de contrôle.
 - **Aucun choc nouveau après 2031 :** un tirage garde sa position relative dans la fourchette de chaque pays. L'élargissement des bornes après 2031 vient des erreurs passées des trajectoires prolongées (ci-dessus), qui ne disent rien de leur dépendance entre pays.
-- **Quelques pays aux bornes de population très larges.** Pour des territoires et des États du Golfe à forte migration, les bornes de l'ONU elles-mêmes sont très larges (Hong Kong 2050 : −33 à +74 %), et les bornes calibrées davantage (−33 à +119 %). Leurs PIB par habitant tirés sont donc très dispersés.
-- **Population : dix révisions seulement.** Chaque pays n'a que 10 positions de population distinctes, chacune répétée 6 ou 7 fois. Les quantiles d'une population agrégée sont donc grossiers. Pour les quatre marchés en 2050, ils vont de 100,3 à 110,0 % de la population centrale, contre 92,7 à 115,0 % en sommant les bornes calibrées.
+- **Quelques pays aux bornes de population très larges.** Pour des territoires et des États du Golfe à forte migration, les bornes de l'ONU elles-mêmes sont très larges (Hong Kong 2050 : −33 à +74 %), et les bornes calibrées davantage (−33 à +106 %). Leurs PIB par habitant tirés sont donc très dispersés.
+- **Population : dix révisions seulement.** Chaque pays n'a que 10 positions de population distinctes, chacune répétée 6 ou 7 fois. Les quantiles d'une population agrégée sont donc grossiers. Pour les quatre marchés en 2050, ils vont de 97,2 à 109,3 % de la population centrale, contre 92,8 à 112,4 % en sommant les bornes calibrées.
 
 ## Population
 
 - **Jusqu'en 2031 :** celle du pipeline (Banque Mondiale, puis FMI).
 - **Ensuite :** prolongée par la croissance de la variante médiane de l'ONU (*World Population Prospects* 2024).
 - **Variantes basse et haute :** le rapport des bornes à 80 % de l'ONU à sa médiane, appliqué à la centrale dès la première année projetée. Pour le Canada en 2050 : 41,9 à 51,3 millions, autour de 46,4.
-- **Variantes calibrées, à préférer :** `population_millions_basse_calibree` et `…_haute_calibree`. Pour le Canada en 2050 : 41,9 à 56,8 millions.
+- **Variantes calibrées, à préférer :** `population_millions_basse_calibree` et `…_haute_calibree`. Pour le Canada en 2050 : 41,9 à 55,0 millions.
 
-**Pourquoi calibrer** (`pib.population`). Les révisions de l'ONU de 1998 à 2022, relues dans ses archives, ont été confrontées aux estimations de la révision 2024 :
-- **Les bornes de l'ONU sont trop étroites.** Appliquées aux erreurs passées des mêmes pays au même horizon, celles de 2024 n'en contiennent que 19 % à 1 an, 39 % à 5 ans, 54 % à 20 ans, au lieu de 80 %. Elles ignorent notamment les révisions de la population de départ, de l'ordre de 2 % en médiane dès la première année.
+**Pourquoi calibrer** (`pib.population`). Les révisions de l'ONU de 1998 à 2022, relues dans ses archives, ont été confrontées aux estimations de la révision 2024. Les variantes partent, comme la centrale, de la dernière population observée : l'erreur qui compte est celle de la **croissance** depuis la première année de chaque révision.
+- **Les bornes de l'ONU sont trop étroites.** Appliquées à la croissance passée des mêmes pays au même horizon, celles de 2024 en contiennent 78 % à 1 an, 68 % à 5 ans, 65 % à 20 ans, au lieu de 80 %.
+- **Les révisions de la population de départ ne sont pas couvertes.** Appliquées au niveau, les bornes de l'ONU n'en contiendraient que 19 % à 1 an, 39 % à 5 ans, 54 % à 20 ans : l'écart vient de ces révisions, de l'ordre de 2 % en médiane dès la première année (Bhoutan divisé par trois en 2005). Elles déplaceraient aussi le passé observé, dont la série repartirait d'ailleurs. Calibrées sur le niveau, comme jusqu'en décembre 2026, les bornes s'ouvraient d'un coup la première année projetée : +14 % pour l'Allemagne, −51 à +86 % pour Macao, 40,4 à 44,0 millions pour le Canada en 2025 après 41,3 observés en 2024.
 - **Pour les grands pays, la population a dépassé les projections.** Pays de plus de 5 millions d'habitants : erreur médiane de −2,0 % à 10 ans, −4,6 % à 20 ans (projeté / estimé − 1). À 20 ans : Royaume-Uni −8 à −10 % selon la révision, Canada −3 à −8 %, France −4 à −6 % ; États-Unis entre −6 et +2,5 %.
-- **La calibration.** Chaque réalisé passé est exprimé en demi-largeurs des bornes de l'ONU du pays, à l'horizon. Les 10e et 90e centiles donnent le multiplicateur de chaque côté, lissé selon l'horizon. Ils se calculent par classe de taille (plus ou moins de 5 millions) et par tiers de largeur des bornes de l'ONU : un multiplicateur commun élargissait trop les pays aux bornes déjà larges (Hong Kong 2050, +207 % au lieu de +119 %) et pas assez les autres ; ajouter plutôt une incertitude de largeur fixe faisait l'inverse. Pour les grands pays aux bornes étroites, comme le Canada : côté haut × 3,3 à 5 ans, × 2,4 à 10 ans, × 2 au-delà de 20 ans ; côté bas × 2,5 à 5 ans, × 1,5 à 10 ans, × 1 au-delà de 20 ans. Les multiplicateurs ne descendent jamais sous 1 : les révisions évaluables couvrent une période d'immigration forte, qui ne dit rien du risque inverse.
-- **Hors échantillon.** Estimées sur les révisions 1998 à 2008, les bornes calibrées contiennent 81 à 86 % des erreurs des révisions 2010 à 2022 ; celles de l'ONU, 25 à 57 %. Chaque tiers de largeur garde 7 à 13 % de dépassements de chaque côté, contre 2 à 17 % avec un multiplicateur commun.
+- **La calibration.** Chaque croissance réalisée passée est exprimée en demi-largeurs des bornes de l'ONU du pays, à l'horizon. Les 10e et 90e centiles donnent le multiplicateur de chaque côté, lissé selon l'horizon. Ils se calculent par classe de taille (plus ou moins de 5 millions) et par tiers de largeur des bornes de l'ONU. Le tiers est fixé une fois par pays, d'après le rang moyen de la largeur de ses bornes de 1 à 25 ans : recalculé à chaque horizon, il faisait sauter les bornes d'un pays d'une année à l'autre (Allemagne : +12,9 % en 2028, +8,2 % en 2029). Pour les grands pays aux bornes étroites, comme le Canada : côté haut × 1,5 à 5 ans, × 1,6 à 10 ans, × 1,7 à 20 ans ; côté bas, celui de l'ONU, à 7 % près les premières années. Les multiplicateurs ne descendent jamais sous 1 : les révisions évaluables couvrent une période d'immigration forte, qui ne dit rien du risque inverse.
+- **Des bornes qui ne se resserrent pas.** L'écart de chaque borne à la centrale ne diminue jamais d'une année à la suivante ; celles de l'ONU le font pour 7 pays.
+- **Hors échantillon** (`population_bounds_out_of_sample.csv`). Estimées sur les révisions 1998 à 2008, les bornes calibrées contiennent 85 à 88 % des erreurs des révisions 2010 à 2022 selon l'horizon, un peu plus que les 80 % visés ; celles de l'ONU, 73 à 77 %. Selon la classe de taille et le tiers, 0 à 14 % des erreurs dépassent chaque borne. Les tiers comptent moins que pour le niveau : un multiplicateur commun à chaque classe de taille en laisserait 1,5 à 17 %, pour la même couverture d'ensemble.
 
 | Canada, millions | Centrale | ONU | Calibrées |
 |---|---|---|---|
-| 2031 | 42,7 | 41,7 – 43,9 | 40,8 – 46,0 |
-| 2040 | 44,7 | 42,3 – 47,5 | 41,8 – 50,9 |
-| 2050 | 46,4 | 41,9 – 51,3 | 41,9 – 56,8 |
+| 2031 | 42,7 | 41,7 – 43,9 | 41,7 – 44,5 |
+| 2040 | 44,7 | 42,3 – 47,5 | 42,3 – 49,4 |
+| 2050 | 46,4 | 41,9 – 51,3 | 41,9 – 55,0 |
 
 À comparer au PIB par habitant : en 2050, de 60 à 102 % du central pour le Canada. L'incertitude de la population est plus faible, mais elle va dans l'autre sens : vers le haut.
 
 **Limites :**
 - **Les horizons de 20 à 25 ans** ne reposent que sur les révisions de 1998 à 2004, toutes prises de court par l'immigration des années 2000 et 2010.
 - **Pas de dépendance avec le PIB, et c'est mesuré.** On pouvait craindre qu'une population plus forte que prévu, par l'immigration, accroisse aussi le PIB total. Les erreurs passées ne le montrent pas : entre une révision de l'ONU et l'édition du FMI de la même année, la corrélation de rang des erreurs, aux mêmes horizons, vaut 0,00 à 0,04 (−0,05 pour les grands pays riches). Combiner les deux comme indépendants est donc justifié.
-- **Classes de taille et tiers de largeur, sans groupe de revenu :** les révisions de la population de départ, qui dominent les erreurs des petits pays, se distinguent mal par le revenu. Pour les petits pays aux bornes étroites, la cellule ne compte que 31 cas à 20 ans.
+- **Classes de taille et tiers de largeur, sans groupe de revenu.** Pour les petits pays aux bornes étroites (11 pays), la cellule ne compte que 37 cas à 20 ans.
+- **Une même calibration pour tous les pays d'une cellule.** Les erreurs d'un pays se répètent pourtant d'une révision à l'autre (corrélation de rang de 0,31 entre ses écarts à 5 ans des révisions 1998-2006 et 2008-2017) : à 5 ans, les bornes contiennent toutes les erreurs passées d'un tiers des pays, moins de la moitié pour un sur dix.
 
 ## Pour la méthode de Kenza
 

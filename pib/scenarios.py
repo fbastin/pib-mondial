@@ -48,9 +48,12 @@ Pour les autres pays, la variante reprend `bas` et `haut`.
 Population : celle du pipeline (Banque Mondiale, puis FMI jusqu'à son horizon), prolongée
 par la croissance de la variante médiane de l'ONU (World Population Prospects 2024) ;
 variantes basse et haute tirées de ses intervalles de prédiction à 80 %. Ces intervalles
-sont trop étroits : appliqués aux révisions passées de l'ONU, ils n'en contiennent que 19 %
-à 1 an, 54 % à 20 ans. Les variantes `…_calibree` les élargissent pour en contenir 80 % (`pib.population`,
+sont trop étroits : appliqués à la croissance des révisions passées de l'ONU depuis leur
+première année, ils n'en contiennent que 78 % à 1 an, 65 % à 20 ans. Les variantes
+`…_calibree` les élargissent pour en contenir 80 % (`pib.population`,
 `population_calibrated_bounds.csv`) ; sans ce fichier, elles reprennent celles de l'ONU.
+Comme la centrale, elles partent de la dernière population observée : les révisions de la
+population de départ, qui déplaceraient aussi le passé, n'y sont pas.
 
 Sortie, pour le projet trafic, sous un nom qui ne change pas avec l'horizon :
 
@@ -398,7 +401,8 @@ def main():
                    "onu": {"source": "World Population Prospects 2024", "variantes": VARIANTES_WPP, "url": WPP},
                    "population_calibree": (
                        {"methode": "bornes à 80 % de l'ONU élargies pour contenir 80 % des erreurs passées de ses "
-                                   "révisions 1998-2022, par classe de taille et horizon",
+                                   "révisions 1998-2022 sur la croissance depuis leur première année, par classe de "
+                                   "taille, tiers de largeur et horizon",
                         "fichier": FICHIER_BORNES_POPULATION}
                        if bornes_population is not None else {"methode": "bornes de l'ONU, faute de calibration"}),
                    "bornes_long_terme": (

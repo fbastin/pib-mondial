@@ -1889,6 +1889,7 @@ class TestExportTerre:
                                    "pib_reel_par_habitant_usd_2015": 100.0 * 1.1 ** (annee - 2000) * facteur}
                                   for annee in range(2000, 2006)
                                   for scenario, facteur in (("central_fmi", 1.0), ("bas", 0.5), ("haut", 1.5),
+                                                            ("bas_elargi", 0.4), ("haut_elargi", 1.6),
                                                             ("crise_mondiale", 0.1))])
         annees = list(range(1998, 2006))
         population = pd.DataFrame([[1000 + 10 * i for i in range(8)], [50.4] * 8, [7.0] * 8],
@@ -1924,8 +1925,50 @@ class TestExportTerre:
         """Observé tel quel, puis scénario central multiplié par le rapport PPA / volume (ici 2)."""
         a = self._contenu()["pays"]["AAA"]
         assert a["pib"] == [round(200 * 1.1 ** i) for i in range(6)]
-        assert a["pib_bas"] == [round(100 * 1.1 ** i) for i in range(2, 6)]
-        assert a["pib_haut"] == [round(300 * 1.1 ** i) for i in range(2, 6)]
+        # Fourchette : les variantes élargies (bas et haut, hors pays à revenu élevé)
+        assert a["pib_bas"] == [round(80 * 1.1 ** i) for i in range(2, 6)]
+        assert a["pib_haut"] == [round(320 * 1.1 ** i) for i in range(2, 6)]
+
+    def test_version_jamais_avant_la_methode(self):
+        """Un changement de méthode sans nouvelle extraction avance la version : le site prend le nouveau fichier."""
+        from pib.export_terre import version_export
+        assert version_export("2026-10-16T21:54:52-04:00", "2026-12-20T12:00:00-05:00") == "2026-12-20T12:00:00-05:00"
+        assert version_export("2027-04-20T10:00:00-04:00", "2026-12-20T12:00:00-05:00") == "2027-04-20T10:00:00-04:00"
+
+    def test_main_sur_un_rapport(self, tmp_path, monkeypatch):
+        """La commande complète : fichiers d'un rapport en entrée, version de la méthode et variantes élargies en sortie."""
+        import sys
+        from pib import export_terre
+        unifie, scenarios, population, monde, bornes = self._donnees()
+        data, cache = tmp_path / "data", tmp_path / "cache"
+        os.makedirs(data / "processed")
+        os.makedirs(cache)
+        unifie.to_csv(data / "processed" / "gdp_unified_2000_2003.csv", index=False)
+        scenarios.to_csv(data / "processed" / "scenarios_pib_population.csv", index=False)
+        bornes.to_csv(data / "processed" / "population_calibrated_bounds.csv", index=False)
+        (data / "extraction_metadata.json").write_text(json.dumps(
+            {"date_extraction": "2026-10-16T21:54:52-04:00", "bornes": {"historique": [2000, 2001], "prevision": [2002, 2003]}}))
+        wpp = [{"ISO3_code": code, "Location": code, "Variant": "Medium", "Time": annee, "PopTotal": population.loc[code, annee]}
+               for code in population.index for annee in population.columns]
+        wpp += [{"ISO3_code": None, "Location": "World", "Variant": "Medium", "Time": annee, "PopTotal": monde[annee]}
+                for annee in monde.index]
+        pd.DataFrame(wpp).to_csv(cache / export_terre.FICHIER_WPP, index=False, compression="gzip")
+        sortie = tmp_path / "terre.json"
+        monkeypatch.setattr(sys, "argv", ["export_terre", "--data-dir", str(data), "--cache", str(cache),
+                                          "--sortie", str(sortie), "--annee-fin", "2005"])
+        export_terre.main()
+        c = json.loads(sortie.read_text(encoding="utf-8"))
+        assert c["version"] == export_terre.METHODE
+        assert c["pays"]["AAA"]["pib_haut"] == [round(320 * 1.1 ** i) for i in range(2, 6)]
+        assert c["pays"]["AAA"]["pop_haut"] == [round(1.2 * p) for p in (1050, 1060, 1070)]
+
+    def test_version_lue_dans_les_metadonnees(self, tmp_path):
+        from pib.export_terre import lire_version, METHODE
+        chemin = tmp_path / "extraction_metadata.json"
+        chemin.write_text(json.dumps({"date_extraction": "2026-10-16T21:54:52-04:00"}), encoding="utf-8")
+        assert lire_version(str(chemin)) == METHODE
+        chemin.write_text(json.dumps({"date_extraction": "2099-01-01T00:00:00-05:00"}), encoding="utf-8")
+        assert lire_version(str(chemin)) == "2099-01-01T00:00:00-05:00"
 
     def test_pays_sans_scenario_ou_sans_pib(self):
         """Sans scénario : le seul observé, trou initial compris ; hors Banque Mondiale : la seule population."""
@@ -2001,8 +2044,8 @@ class TestPopulationONU:
                                  for loc in (1, 2) for a in range(2000, 2026)]
                                 + [dict(LocID=3, year=a, population=5200.0 if a == 2000 else 4000.0) for a in range(2000, 2026)])
         e = erreurs({2000: revision}, act).set_index(["country_code", "year"])
-        assert e.loc[("AAA", 2003), "erreur_pct"] == pytest.approx(10.0)      # projeté au-dessus : erreur positive
-        assert e.loc[("BBB", 2003), "erreur_pct"] == pytest.approx(-5.0)
+        assert e.loc[("AAA", 2003), "erreur_niveau_pct"] == pytest.approx(10.0)   # projeté au-dessus : erreur positive
+        assert e.loc[("BBB", 2003), "erreur_niveau_pct"] == pytest.approx(-5.0)
         assert e.loc[("AAA", 2003), "horizon"] == 3
         assert e.loc[("AAA", 2003), "classe_taille"] == GRANDS               # 6,6 millions donnés en 2000
         assert e.loc[("BBB", 2003), "classe_taille"] == PETITS
@@ -2010,17 +2053,38 @@ class TestPopulationONU:
         assert e.index.get_level_values("year").min() == 2001                 # après la révision
         assert e.index.get_level_values("year").max() == 2023                 # jusqu'à la dernière année estimée
 
+    def test_erreur_de_croissance_ecarte_la_population_de_depart(self):
+        """Une révision qui se trompe sur la population de départ mais pas sur la croissance : erreur de croissance nulle."""
+        from pib.population import erreurs
+        act = self._actuelle()
+        estimee = act.set_index(["LocID", "year"])["mediane"]
+        revision = pd.DataFrame([dict(LocID=1, year=a, population=estimee[(1, a)] * 1.10) for a in range(2000, 2026)]
+                                + [dict(LocID=2, year=a, population=100.0 * 1.02 ** (a - 2000)) for a in range(2000, 2026)]
+                                + [dict(LocID=3, year=a, population=5000.0) for a in range(2001, 2026)])   # sans 2000
+        e = erreurs({2000: revision}, act).set_index(["country_code", "year"])
+        assert e.loc[("AAA", 2005), "erreur_niveau_pct"] == pytest.approx(10.0)
+        assert e.loc[("AAA", 2005), "erreur_croissance_pct"] == pytest.approx(0.0, abs=1e-9)
+        # Départ juste, croissance projetée de 2 % au lieu de 1 % : les deux erreurs coïncident
+        assert e.loc[("BBB", 2005), "erreur_croissance_pct"] == pytest.approx(100 * (1.02 ** 5 / 1.01 ** 5 - 1))
+        assert e.loc[("BBB", 2005), "erreur_croissance_pct"] == pytest.approx(e.loc[("BBB", 2005), "erreur_niveau_pct"])
+        # Sans population de départ, l'erreur de croissance manque, l'erreur de niveau reste
+        assert pd.isna(e.loc[("CCC", 2005), "erreur_croissance_pct"])
+        assert e.loc[("CCC", 2005), "erreur_niveau_pct"] == pytest.approx(100 * (5000.0 / (5000.0 * 1.01 ** 5) - 1))
+
     def test_ecart_en_demi_largeurs(self):
         from pib.population import ecarts_normalises
-        e = pd.DataFrame(dict(revision=2000, country_code=["AAA", "BBB"], year=2010, horizon=1, classe_taille="x",
-                              erreur_pct=[-10.0, 2.0]))
-        bornes = pd.DataFrame(dict(country_code=["AAA", "BBB"], horizon=1, onu_bas_pct=[-4.0, -4.0], onu_haut_pct=[5.0, 5.0]))
+        e = pd.DataFrame(dict(revision=2000, country_code=["AAA", "BBB", "CCC"], year=2010, horizon=1, classe_taille="x",
+                              erreur_croissance_pct=[-10.0, 2.0, np.nan], erreur_niveau_pct=[1.0, 20.0, 0.0]))
+        bornes = pd.DataFrame(dict(country_code=["AAA", "BBB", "CCC"], horizon=1, onu_bas_pct=-4.0, onu_haut_pct=5.0))
         m = ecarts_normalises(e, bornes).set_index("country_code")
-        # Projeté 10 % sous le réalisé : réalisé au-dessus, côté haut
+        # Croissance projetée 10 % sous la réalisée : réalisé au-dessus, côté haut
         assert m.loc["AAA", "z"] == pytest.approx(-np.log(0.9) / np.log(1.05))
         assert not m.loc["AAA", "dedans"]
         assert m.loc["BBB", "z"] == pytest.approx(-np.log(1.02) / -np.log(0.96))
         assert m.loc["BBB", "dedans"]
+        # Le niveau, à part : dans les bornes pour AAA, hors des bornes pour BBB
+        assert m.loc["AAA", "dedans_niveau"] and not m.loc["BBB", "dedans_niveau"]
+        assert "CCC" not in m.index                                            # croissance inconnue : écartée
 
     @staticmethod
     def _z(valeurs):
@@ -2048,6 +2112,21 @@ class TestPopulationONU:
         # Ex aequo : même tiers
         assert tiers({"AAA": 1.0, "BBB": 5.0, "CCC": 20.0, "DDD": 5.0}) == {
             "AAA": "étroite", "BBB": "moyenne", "DDD": "moyenne", "CCC": "large"}
+
+    def test_un_seul_tiers_par_pays(self):
+        """Le tiers suit le rang moyen sur les horizons retenus, et vaut à tous les horizons."""
+        from pib.population import bornes_actuelles
+        # AAA a les bornes les plus étroites à 1 et 2 ans, les plus larges ensuite ; en moyenne, celles du milieu
+        largeurs = {"AAA": [1, 1, 9, 9, 9], "BBB": [2, 2, 2, 2, 2], "CCC": [3, 3, 3, 3, 3], "DDD": [8, 8, 8, 8, 8]}
+        act = pd.DataFrame([dict(country_code=c, LocID=i, year=2025 + h, mediane=100.0, basse=100.0 - w, haute=100.0 + w)
+                            for i, (c, ws) in enumerate(largeurs.items()) for h, w in enumerate(ws)])
+        b = bornes_actuelles(act)
+        assert (b.groupby("country_code")["tiers_largeur"].nunique() == 1).all()
+        tiers = b.drop_duplicates("country_code").set_index("country_code")["tiers_largeur"].to_dict()
+        assert tiers == {"BBB": "étroite", "AAA": "moyenne", "CCC": "moyenne", "DDD": "large"}
+        # Horizons retenus : les deux premiers seulement, AAA y est le plus étroit
+        b2 = bornes_actuelles(act, horizons_tiers=range(1, 3))
+        assert b2.drop_duplicates("country_code").set_index("country_code").loc["AAA", "tiers_largeur"] == "étroite"
 
     def test_multiplicateur_propre_a_chaque_tiers(self):
         from pib.population import multiplicateurs
@@ -2084,6 +2163,58 @@ class TestPopulationONU:
         assert b.loc["AAA", "calibree_basse"] == pytest.approx(0.95 ** 2)
         assert b.loc["AAA", "calibree_haute"] == pytest.approx(1.04 ** 3)
         assert b.loc["BBB", "calibree_haute"] == pytest.approx(1.04)          # petit pays : k = 1
+
+    def test_bornes_calibrees_ne_se_resserrent_pas(self):
+        """Une borne de l'ONU qui se resserre d'une année à l'autre garde, calibrée, son écart le plus grand."""
+        from pib.population import bornes_par_pays, GRANDS
+        hautes = {2024: 1.0, 2025: 1.02, 2026: 1.05, 2027: 1.03, 2028: 1.06}
+        basses = {2024: 1.0, 2025: 0.99, 2026: 0.96, 2027: 0.97, 2028: 0.95}
+        act = pd.DataFrame([dict(country_code="AAA", LocID=1, year=a, mediane=6000.0, basse=6000.0 * basses[a],
+                                 haute=6000.0 * hautes[a]) for a in hautes])
+        calibration = pd.DataFrame([dict(classe_taille=GRANDS, tiers_largeur="moyenne", horizon=h, k_bas=1.0, k_haut=2.0)
+                                    for h in range(1, 5)])
+        b = bornes_par_pays(act, calibration).set_index("year")
+        assert b.loc[2027, "onu_haute"] == pytest.approx(1.03)                # l'ONU se resserre en 2027
+        assert b.loc[2027, "calibree_haute"] == pytest.approx(1.05 ** 2)       # la borne calibrée garde 2026
+        assert b.loc[2028, "calibree_haute"] == pytest.approx(1.06 ** 2)
+        assert b.loc[2027, "calibree_basse"] == pytest.approx(0.96)
+        assert b["calibree_haute"].is_monotonic_increasing and b["calibree_basse"].is_monotonic_decreasing
+
+    def test_hors_echantillon(self):
+        """Calées sur les révisions anciennes, les bornes sont jugées sur les suivantes seulement."""
+        from pib.population import hors_echantillon, TOUS
+        calage = self._z(np.linspace(-2, 3, 101))                              # révisions 2000 à 2008
+        suivantes = pd.DataFrame([dict(classe_taille="c", tiers_largeur="moyenne", horizon=h, revision=2010, z=z,
+                                       dedans=abs(z) <= 1) for h in range(1, 11) for z in (-3.0, 0.0, 0.5, 2.0, 4.0)])
+        t = hors_echantillon(pd.concat([calage, suivantes]), calage=2008).set_index("groupe")
+        assert t.loc[TOUS, "cas"] == 50
+        assert t.loc[TOUS, "part_sous_basse"] == pytest.approx(0.2)            # −3 < −1,5
+        assert t.loc[TOUS, "part_au_dessus_haute"] == pytest.approx(0.2)       # 4 > 2,5
+        assert t.loc[TOUS, "part_dans_bornes_calibrees"] == pytest.approx(0.6)
+        assert t.loc[TOUS, "part_dans_bornes_onu"] == pytest.approx(0.4)
+        assert t.loc["horizons 1 à 2", "cas"] == 10
+
+    def test_hors_echantillon_cale_sur_les_seules_revisions_anciennes(self):
+        """Des erreurs récentes nombreuses, juste au-dessus de la borne haute calée avant : toutes la dépassent."""
+        from pib.population import hors_echantillon, TOUS
+        calage = self._z(np.linspace(-2, 3, 101))                              # borne haute : 2,5 demi-largeurs
+        suivantes = pd.DataFrame([dict(classe_taille="c", tiers_largeur="moyenne", horizon=h, revision=r, z=2.6, dedans=False)
+                                  for h in range(1, 11) for r in (2010, 2012) for _ in range(200)])
+        t = hors_echantillon(pd.concat([calage, suivantes]), calage=2008).set_index("groupe")
+        assert t.loc[TOUS, "part_au_dessus_haute"] == pytest.approx(1.0)
+
+    def test_synthese_niveau_et_croissance(self):
+        """La part dans les bornes de l'ONU, pour le niveau et pour la croissance, chacune de son côté."""
+        from pib.population import synthese, TOUS
+        m = pd.DataFrame(dict(revision=2000, horizon=1, income_group="HIC", classe_taille="c",
+                              erreur_niveau_pct=[-8.0, 9.0, 0.5, 1.0], erreur_croissance_pct=[-0.5, 0.4, 0.1, 3.0],
+                              onu_bas_pct=-1.0, onu_haut_pct=1.0,
+                              dedans_niveau=[False, False, True, True], dedans=[True, True, True, False]))
+        t = synthese(m).set_index("groupe")
+        assert t.loc[TOUS, "part_dans_bornes_onu"] == pytest.approx(0.5)
+        assert t.loc[TOUS, "part_croissance_dans_bornes_onu"] == pytest.approx(0.75)
+        assert t.loc[TOUS, "croissance_p90"] == pytest.approx(pd.Series([-0.5, 0.4, 0.1, 3.0]).quantile(0.9))
+        assert t.loc[TOUS, "p10"] == pytest.approx(pd.Series([-8.0, 9.0, 0.5, 1.0]).quantile(0.1))
 
 
 class TestTiragesConjoints:

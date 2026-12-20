@@ -5,6 +5,21 @@ L'usage courant est décrit dans le `README.md`, la méthode dans `documentation
 
 ---
 
+## 👥 Bornes de Population Calibrées sur la Croissance (20 Décembre 2026)
+
+Revue après la mise en ligne de la vue « Population » d'Earth : dès 2025, un an après la dernière estimation, la borne haute calibrée dépassait +10 % pour 91 pays sur 237. Allemagne +14 %, Singapour +59 %, Macao −51 à +86 %. Les scénarios du projet trafic recevaient les mêmes bornes : le Canada passait de 41,3 millions observés en 2024 à 40,4 – 44,0 millions en 2025.
+
+- **Cause :** les bornes étaient calibrées sur l'erreur de niveau, dominée aux premiers horizons par les révisions de la population de départ (±8 % à 1 an pour les 10e et 90e centiles). Ces révisions n'ont rien à voir avec la largeur des bornes de l'ONU, qui à 1 an traduit surtout la migration. Multiplier cette largeur (× 3,3 à 14 à 1 an) reportait le risque sur les pays à forte migration, quel que soit leur passé : Macao, dont les erreurs passées tenaient toutes dans les bornes de l'ONU, recevait les plus larges.
+- **Calibration sur la croissance** depuis la première année de chaque révision (`erreur_croissance_pct`, ±1 % à 1 an). Les séries qui reçoivent les bornes partent de la dernière population connue, et une révision de la population de départ déplacerait aussi leur passé. Les multiplicateurs tombent entre 1 et 2,6. Allemagne 2025 : −0,7 à +0,9 % ; Macao : −11 à +12 %, à peine plus que l'ONU (±9 %). Plus que 3 pays au-delà de +10 % en 2025 (Koweït, Macao, Singapour), dont les bornes de l'ONU sont déjà larges.
+- **Un tiers de largeur par pays,** d'après le rang moyen de la largeur de ses bornes de 1 à 25 ans. Recalculé à chaque horizon, il faisait changer un pays de cellule en cours de route : Allemagne +12,9 % en 2028, +8,2 % en 2029.
+- **Des bornes qui ne se resserrent pas** d'une année à la suivante. Elles se resserraient par moments pour 132 pays (Singapour : +59 % en 2025, +31 % en 2030, +62 % en 2050). Celles de l'ONU le font pour 7 pays ; la borne calibrée garde alors son écart le plus grand.
+- **Contrôle hors échantillon dans la chaîne** (`population_bounds_out_of_sample.csv`), jusqu'ici calculé à part. Calées sur 1998-2008, les bornes contiennent 85 à 88 % des erreurs de 2010-2022 selon l'horizon (80 % visés), contre 73 à 77 % pour l'ONU. Avec la croissance, les tiers comptent moins qu'avec le niveau : un multiplicateur commun à chaque classe de taille couvrirait autant, avec des dépassements un peu plus inégaux (1,5 à 17 % par cellule, contre 0 à 14 %).
+- **Export pour Earth :** la fourchette de PIB vient des variantes élargies (`bas_elargi`, `haut_elargi`). Avec `bas` et `haut`, la trajectoire centrale du Panama passait au-dessus de sa borne haute en 2047, en prolongeant l'optimisme du FMI hérité de 2008. Et `version` ne précède plus `METHODE`, la date du dernier changement de méthode : à version égale, le site garde sa copie, et l'export recalculé sur les données d'octobre ne lui serait jamais parvenu.
+- **Ce qui ne change pas :** le PIB, la population centrale, les tirages du PIB total. Canada 2050 : 41,9 à 55,0 millions au lieu de 56,8 ; quatre marchés en 2050 (tirages) : 97,2 à 109,3 % de la population centrale au lieu de 100,3 à 110,0.
+- **Reste à faire :** une échelle propre à chaque pays. Ses erreurs se répètent d'une révision à l'autre (corrélation de rang de 0,31), et la cellule commune laisse un tiers des pays sans aucun dépassement passé à 5 ans.
+
+255 tests ; treize mutations (croissance confondue avec le niveau, écarts mesurés sur le niveau, tiers recalculé à chaque horizon, horizons des tiers ignorés, borne haute puis basse qui se resserre, calage puis contrôle sur toutes les révisions, part de l'ONU prise sur le niveau, export sur `bas` et `haut`, version sans la méthode, à la lecture et dans la commande), rattrapées.
+
 ## 🌍 Export pour le Site Earth (14 Novembre 2026)
 
 Le site pédagogique [Earth](https://github.com/fbastin/Earth) reçoit une vue « Population » : pays coloriés sur le globe, trajectoire de chaque pays avec sa fourchette. Ses données viennent d'ici.

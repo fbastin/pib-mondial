@@ -16,19 +16,27 @@ Contenu, par pays (code ISO3) :
   variante médiane de l'ONU (World Population Prospects), d'un seul tenant de 1950 à 2050, et non
   la population du pipeline (Banque Mondiale puis FMI), qui ne commence qu'en 2000 ;
 - `pop_bas`, `pop_haut` : bornes à 80 % **calibrées** (`pib.population`), à partir de
-  `population.fourchette_des` ;
+  `population.fourchette_des`. Elles portent sur la croissance depuis 2024, non sur les
+  révisions de la population de départ, qui déplaceraient aussi le passé ;
 - `pib` : PIB par habitant en volume, en dollars internationaux constants (parité de pouvoir
   d'achat), de `pib.debut` à `pib.fin` : observé, puis trajectoire du FMI, puis long terme
   (scénario `central_fmi` de `pib.scenarios`). Les scénarios sont en dollars constants au taux de
   change ; ils sont convertis par le rapport des deux volumes à la dernière année observée, qui est
   le même à toute date puisque les deux séries ont la même croissance ;
-- `pib_bas`, `pib_haut` : scénarios `bas` et `haut`, à partir de `pib.fourchette_des`.
+- `pib_bas`, `pib_haut` : scénarios `bas_elargi` et `haut_elargi`, à partir de `pib.fourchette_des`.
+  Ce sont `bas` et `haut`, sauf pour les pays à revenu élevé après l'horizon du FMI : leur
+  largeur a un plancher et, au-delà du dernier horizon où la loi de long terme est ajustée,
+  ils n'extrapolent plus l'optimisme passé du FMI, qui venait des éditions traversées par la
+  crise de 2008 (`pib.scenarios`). Sans cela, la trajectoire centrale du Panama passait
+  au-dessus de sa borne haute en 2047.
 
 Une valeur absente vaut `null`. Les pays sans scénario gardent leur seul PIB observé ; ceux que
 la Banque Mondiale ne suit pas, leur seule population. `monde.pop` est le total de l'ONU.
 
 `version` est la date d'extraction du rapport, non celle de l'export : relancer l'export sur les
-mêmes données réécrit le même fichier, octet pour octet.
+mêmes données réécrit le même fichier, octet pour octet. Elle ne peut toutefois pas précéder
+`METHODE`, la date du dernier changement de méthode qui modifie l'export sans nouvelle
+extraction : le site garde sa copie tant que celle du dépôt n'est pas strictement plus récente.
 
     python -m pib.export_terre --data-dir data
 """
@@ -37,6 +45,7 @@ import os
 import json
 import logging
 import argparse
+from datetime import datetime
 
 import pandas as pd
 
@@ -53,7 +62,10 @@ DERNIERE_ESTIMATION_WPP = 2023        # au-delà, la variante médiane est une p
 MONDE_WPP = "World"
 COLONNE_PPA = "GDP_Real_PPP_Per_Capita_Intl_2021"
 COLONNE_VOLUME = "GDP_Real_Per_Capita_USD_2015"
-SCENARIOS = {"pib": "central_fmi", "pib_bas": "bas", "pib_haut": "haut"}
+SCENARIOS = {"pib": "central_fmi", "pib_bas": "bas_elargi", "pib_haut": "haut_elargi"}
+# Dernier changement de méthode qui modifie l'export sans nouvelle extraction (bornes de population
+# calibrées sur la croissance, variantes élargies du PIB) ; à avancer au prochain changement de ce genre
+METHODE = "2026-12-20T12:00:00-05:00"
 
 
 def lire_population_onu(chemin: str, debut: int, fin: int) -> tuple:
@@ -63,6 +75,17 @@ def lire_population_onu(chemin: str, debut: int, fin: int) -> tuple:
     pays = t[t["ISO3_code"].notna()].pivot(index="ISO3_code", columns="Time", values="PopTotal")
     monde = t[t["Location"] == MONDE_WPP].set_index("Time")["PopTotal"].sort_index()
     return pays, monde
+
+
+def version_export(date_extraction: str, methode: str = METHODE) -> str:
+    """La plus récente des deux dates (ISO 8601), telle qu'écrite."""
+    return max(date_extraction, methode, key=datetime.fromisoformat)
+
+
+def lire_version(chemin_meta: str) -> str:
+    """Version de l'export : date d'extraction du rapport (`extraction_metadata.json`), jamais avant `METHODE`."""
+    with open(chemin_meta, encoding="utf-8") as f:
+        return version_export(json.load(f)["date_extraction"])
 
 
 def liste(valeurs, decimales: int = 0) -> list:
@@ -141,7 +164,7 @@ def construire(unifie: pd.DataFrame, scenarios, population: pd.DataFrame, monde:
     sources = {
         "population": f"Nations unies, {REVISION_WPP}, variante médiane",
         "population_fourchette": "bornes à 80 % de l'ONU, élargies pour contenir 80 % des erreurs passées de ses "
-                                 "révisions (pib-mondial)",
+                                 "révisions sur la croissance depuis leur première année (pib-mondial)",
         "pib": "Banque Mondiale (indicateurs du développement dans le monde), puis FMI (Perspectives de l'économie "
                "mondiale" + (f", édition {edition_weo}" if edition_weo else "") + "), puis OCDE (scénario de long terme)",
         "pib_fourchette": "fourchette à 80 % tirée des erreurs passées des prévisions du FMI (pib-mondial)",
@@ -211,8 +234,7 @@ def main():
     if not os.path.exists(chemin_meta):
         logging.warning(f"{chemin_meta} absent : export pour le site Earth omis.")
         return
-    with open(chemin_meta, encoding="utf-8") as f:
-        version = json.load(f)["date_extraction"]
+    version = lire_version(chemin_meta)
 
     unifie = pd.read_csv(unified_csv_path(args.data_dir))
     chemin_scenarios = os.path.join(processed, "scenarios_pib_population.csv")

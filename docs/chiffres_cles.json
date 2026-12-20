@@ -33,22 +33,22 @@
   "centrale": "42,7",
   "basse": "41,7",
   "haute": "43,9",
-  "basse_calibree": "40,8",
-  "haute_calibree": "46,0"
+  "basse_calibree": "41,7",
+  "haute_calibree": "44,5"
  },
  "canada_population_2040": {
   "centrale": "44,7",
   "basse": "42,3",
   "haute": "47,5",
-  "basse_calibree": "41,8",
-  "haute_calibree": "50,9"
+  "basse_calibree": "42,3",
+  "haute_calibree": "49,4"
  },
  "canada_population_2050": {
   "centrale": "46,4",
   "basse": "41,9",
   "haute": "51,3",
   "basse_calibree": "41,9",
-  "haute_calibree": "56,8"
+  "haute_calibree": "55,0"
  },
  "tirages_tous_2031": {
   "p10": "90,6",
