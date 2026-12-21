@@ -33,7 +33,7 @@ La chaîne du projet trafic lit le PIB par `julia/run/build_macro_series.jl --so
 
 **En attendant, rien à changer.** L'ancien fichier, figé au 29 septembre 2026, reste à sa place sur le Drive (`Transport Aerien/GDP/data/processed/gdp_unified_2000_2030.csv`). La commande du README du projet trafic fonctionne telle quelle. Il restera là jusqu'au passage au fichier stable, mais ne sera plus mis à jour. La procédure ci-dessous est aussi dans `Pour_Chama_PIB_projet_trafic.txt`, à côté du fichier.
 
-**Le passage ne change aucun chiffre.** Sur toutes les années communes, `GDP_Per_Capita_USD` est identique dans l'ancien fichier, dans `gdp_unified_2000_2031.csv` et dans `scenarios_pib_population.csv` (scénario `central_fmi`, colonne `pib_par_habitant_usd_courants`), à l'arrondi près (0,00005 $). La seule différence : l'année 2031 s'ajoute aux projections.
+**Ce que le passage change : les projections.** L'ancien fichier porte l'édition d'avril 2026 du WEO ; `scenarios_pib_population.csv` (scénario `central_fmi`, colonne `pib_par_habitant_usd_courants`) suit l'édition en cours, celle d'octobre 2026 depuis le 16 octobre. Jusqu'en 2024, le PIB par habitant reste identique à `GDP_Per_Capita_USD` de l'ancien fichier, à l'arrondi près, et les années observées et projetées sont les mêmes. De 2025 à 2030, ce sont les projections d'octobre : sur 2026-2030, écart médian de 2,4 %, plus de 5 % pour 64 pays sur 184 ; en 2030, Canada +0,1 %, États-Unis +2,2 %, France −1,0 %, Royaume-Uni +0,2 %, Chine +4,1 %. L'année 2031 s'ajoute. Le nouveau fichier ne contient que les 185 pays du panel, sans agrégats (`WLD`, `EUU`…) ni pays hors panel (Liban, Sénégal, Venezuela, Taïwan…) ; `build_macro_series.jl` ne lit que le Canada.
 
 **Procédure, une fois :**
 
