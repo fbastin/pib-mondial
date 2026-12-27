@@ -131,7 +131,7 @@ def plot_growth_rate_comparison(df_summary: pd.DataFrame, years: dict, output_di
     df_top15 = df_summary.head(15).copy()
     c_hist = f"CAGR_Historique_{years['start']}_{years['boundary']}_Pct"
     c_prev = f"CAGR_Prevision_{years['boundary']}_{years['end']}_Pct"
-    df_top15.sort_values(by=c_prev, ascending=True, inplace=True)
+    df_top15 = df_top15.sort_values(by=c_prev, ascending=True)
     
     y = np.arange(len(df_top15))
     height = 0.35
@@ -179,7 +179,7 @@ def plot_nominal_vs_real_cagr(df_summary: pd.DataFrame, years: dict, output_dir:
     c_reel = f"CAGR_Reel_Historique_{years['start']}_{years['boundary']}_Pct"
 
     df = df_summary.dropna(subset=[c_nom, c_reel]).head(15).copy()
-    df.sort_values(by=c_reel, ascending=True, inplace=True)
+    df = df.sort_values(by=c_reel, ascending=True)
 
     y = np.arange(len(df))
     nominal = df[c_nom].values

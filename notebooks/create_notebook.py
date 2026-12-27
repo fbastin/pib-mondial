@@ -180,7 +180,7 @@ notebook_content = {
    "outputs": [],
    "source": [
     "df_top15 = df_summary.head(15).copy()\n",
-    "df_top15.sort_values(by=C_CAGR_P, ascending=True, inplace=True)\n",
+    "df_top15 = df_top15.sort_values(by=C_CAGR_P, ascending=True)\n",
     "\n",
     "plt.figure(figsize=(12, 7), dpi=150)\n",
     "y = np.arange(len(df_top15))\n",
@@ -243,7 +243,7 @@ notebook_content = {
    "outputs": [],
    "source": [
     "df_cmp = df_summary.dropna(subset=[C_CAGR_H, C_CAGR_RH]).head(15).copy()\n",
-    "df_cmp.sort_values(by=C_CAGR_RH, inplace=True)\n",
+    "df_cmp = df_cmp.sort_values(by=C_CAGR_RH)\n",
     "\n",
     "y = np.arange(len(df_cmp))\n",
     "nominal = df_cmp[C_CAGR_H].values\n",
@@ -290,7 +290,7 @@ notebook_content = {
    "outputs": [],
    "source": [
     "df_ppa = df_summary.dropna(subset=[C_PPA_OBS]).nsmallest(12, C_RANK_PPA).copy()\n",
-    "df_ppa.sort_values(by=C_PPA_OBS, inplace=True)\n",
+    "df_ppa = df_ppa.sort_values(by=C_PPA_OBS)\n",
     "\n",
     "y = np.arange(len(df_ppa))\n",
     "height = 0.38\n",

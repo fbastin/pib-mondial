@@ -197,7 +197,7 @@ def fetch_all_forecasts(forecast_start_year: int = 2025, forecast_end_year: Opti
         values="value"
     ).reset_index()
     
-    pivoted_df.sort_values(by=["country_code", "year"], inplace=True)
+    pivoted_df = pivoted_df.sort_values(by=["country_code", "year"])
     return pivoted_df, raw_responses
 
 

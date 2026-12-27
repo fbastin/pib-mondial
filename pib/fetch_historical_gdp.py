@@ -180,7 +180,7 @@ def fetch_all_historical_gdp(start_year: int = 2000, end_year: int = 2024) -> pd
     # Groupe de revenu (classification courante, appliquée à toute la période)
     pivoted_df["income_group"] = pivoted_df["country_code"].map(country_codes)
 
-    pivoted_df.sort_values(by=["country_code", "year"], inplace=True)
+    pivoted_df = pivoted_df.sort_values(by=["country_code", "year"])
     return pivoted_df
 
 

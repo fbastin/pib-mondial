@@ -15,8 +15,9 @@ C'est ce qui permet de restaurer les sorties d'une sauvegarde qui n'a gardé que
 sans rappeler les API, dont les valeurs ont changé depuis : le classeur par ce module, les
 graphiques et la page de résultats par `pib.visualize_gdp` et `pib.build_results_page`.
 
-Les flottants sont relus avec `float_precision="round_trip"` : la lecture par défaut de
-pandas arrondit le dernier chiffre d'environ un nombre sur cinq.
+Les flottants sont relus exactement. Avant pandas 3.1, il y faut `float_precision="round_trip"` :
+la lecture par défaut arrondit le dernier chiffre d'environ un nombre sur trois. Depuis pandas 3.1,
+la lecture par défaut est exacte, et l'option est dépréciée.
 
     python -m pib.classeur --data-dir data --output-dir outputs
 """
@@ -32,6 +33,9 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(levelname)s - %(
 
 NOM = "gdp_master_dataset.xlsx"
 FOURCHETTES = "gdp_projection_bands.csv"
+# Relecture exacte des flottants (voir plus haut) : l'option n'est passée qu'avant pandas 3.1
+LECTURE_EXACTE = ({} if tuple(int(p) for p in pd.__version__.split(".")[:2]) >= (3, 1)
+                  else {"float_precision": "round_trip"})
 
 
 def ecrire(chemin: str, synthese: pd.DataFrame, unifie: pd.DataFrame, historique: pd.DataFrame,
@@ -52,7 +56,7 @@ def ajouter_fourchettes(chemin: str, fourchettes: pd.DataFrame, annee_fin: int) 
 
 
 def _lire(chemin: str) -> pd.DataFrame:
-    return pd.read_csv(chemin, encoding="utf-8-sig", float_precision="round_trip")
+    return pd.read_csv(chemin, encoding="utf-8-sig", **LECTURE_EXACTE)
 
 
 def reconstruire(data_dir: str, output_dir: str) -> str:

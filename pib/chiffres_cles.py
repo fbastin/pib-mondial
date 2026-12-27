@@ -199,9 +199,14 @@ def occurrences(motifs: list, valeurs: dict, documents: dict) -> list:
     return trouves
 
 
+def _lire_texte(chemin: str) -> str:
+    with open(chemin, encoding="utf-8") as f:
+        return f.read()
+
+
 def lire_documents(racine: str = RACINE) -> dict:
     chemins = sorted({c for motif in DOCUMENTS for c in glob.glob(os.path.join(racine, motif))})
-    return {os.path.relpath(c, racine): open(c, encoding="utf-8").read().splitlines() for c in chemins}
+    return {os.path.relpath(c, racine): _lire_texte(c).splitlines() for c in chemins}
 
 
 def comparer(publies: dict, actuels: dict, documents: dict, figures=FIGURES) -> list:
@@ -226,7 +231,7 @@ def main():
             json.dump(actuels, f, indent=1, ensure_ascii=False)
         logging.info(f"-> {len(actuels)} chiffres publiés dans {os.path.relpath(PUBLIES, RACINE)}")
         return
-    publies = json.load(open(PUBLIES, encoding="utf-8")) if os.path.exists(PUBLIES) else {}
+    publies = json.loads(_lire_texte(PUBLIES)) if os.path.exists(PUBLIES) else {}
     changes = comparer(publies, actuels, lire_documents())
     if not changes:
         logging.info(f"-> {len(actuels)} chiffres clés, aucun changement depuis la version publiée.")

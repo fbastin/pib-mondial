@@ -5,6 +5,19 @@ L'usage courant est décrit dans le `README.md`, la méthode dans `documentation
 
 ---
 
+## 🧹 Avertissements de pandas 3.1 et de GitHub Actions (27 Décembre 2026)
+
+La CI installe la dernière version de pandas, la 3.1.2, qui déprécie deux usages du dépôt. Elle signalait 364 avertissements.
+
+- **`inplace=True`** (PDEP-8) dans `gdp_pipeline`, `fetch_historical_gdp`, `fetch_forecast_gdp`, `visualize_gdp` et le notebook Python (par `create_notebook.py`) : le résultat est réaffecté à la place.
+- **`float_precision="round_trip"`** (`pib.classeur`) : depuis pandas 3.1, la lecture par défaut des flottants est exacte. Elle ne l'est pas avant : en 3.0.5, elle arrondit environ une valeur sur trois. L'option n'est donc plus passée qu'avant pandas 3.1. Retirée sous pandas 3.0.5, la reconstruction du classeur échoue à ses tests.
+- Une fixture de test décorée dans le mauvais ordre, et des fichiers de la documentation lus par `pib.chiffres_cles` sans être refermés (avertissement masqué par défaut).
+- Actions de la CI passées à `actions/checkout@v7` et `actions/setup-python@v7`, sur Node.js 24 : Node.js 20 est déprécié.
+
+269 tests, sans aucun avertissement sous pandas 3.0.5 comme 3.1.2, même avec `-W error`.
+
+---
+
 ## 🔧 Correctifs du 27 Décembre 2026
 
 Une revue de tout le dépôt a relevé sept défauts. Aucun ne se manifeste sur les données actuelles : chacun attendait une panne réseau, une interruption, une option ou une relance mal tombée.

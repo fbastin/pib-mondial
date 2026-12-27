@@ -93,7 +93,7 @@ def build_unified_dataset(hist_df: pd.DataFrame, fcst_df: pd.DataFrame) -> pd.Da
 
     # Harmoniser le nom de la colonne de croissance entre les deux sources
     if "GDP_Growth_Annual_Pct" in hist_clean.columns:
-        hist_clean.rename(columns={"GDP_Growth_Annual_Pct": "GDP_Growth_Pct"}, inplace=True)
+        hist_clean = hist_clean.rename(columns={"GDP_Growth_Annual_Pct": "GDP_Growth_Pct"})
 
     # 2. Normaliser les données FMI (PIB nominal déjà en Milliards USD).
     # Le WEO couvre aussi les années observées : ces lignes ne rejoignent pas la série
@@ -148,8 +148,8 @@ def build_unified_dataset(hist_df: pd.DataFrame, fcst_df: pd.DataFrame) -> pd.Da
         unified["income_group"] = unified["country_code"].map(groupes)
 
     # Dédoublonner au cas où l'année de jonction (ex: 2024/2025) chevauche
-    unified.sort_values(by=["country_code", "year", "is_forecast"], inplace=True)
-    unified.drop_duplicates(subset=["country_code", "year"], keep="last", inplace=True)
+    unified = (unified.sort_values(by=["country_code", "year", "is_forecast"])
+               .drop_duplicates(subset=["country_code", "year"], keep="last"))
 
     # Valeurs FMI en regard, sur toute la période qu'il couvre : sur les années observées
     # elles viennent de ses propres estimations, sur l'horizon de projection c'est le niveau
@@ -477,7 +477,7 @@ def compute_country_summary(unified_df: pd.DataFrame, years: dict) -> pd.DataFra
     # Positif = mieux classé en PPA qu'en nominal (pouvoir d'achat local sous-évalué par le change)
     summary_df[f"Ecart_Rang_Nominal_PPA_{y_end}"] = summary_df[f"Rank_{y_end}"] - summary_df[f"Rank_PPA_{y_end}"]
 
-    summary_df.sort_values(by=f"GDP_{y_end}_Billion_USD", ascending=False, inplace=True)
+    summary_df = summary_df.sort_values(by=f"GDP_{y_end}_Billion_USD", ascending=False)
     return summary_df
 
 

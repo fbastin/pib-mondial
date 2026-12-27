@@ -3405,8 +3405,8 @@ class TestFichiersProduits:
     Contrôles sur les données du dépôt. Sautés si le pipeline n'a pas encore tourné.
     """
 
-    @staticmethod
     @pytest.fixture(scope="class")
+    @staticmethod
     def fichiers():
         synthese = os.path.join(PROCESSED, "gdp_country_summary.csv")
         try:
