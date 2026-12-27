@@ -15,10 +15,13 @@ Le classement historique (fichier « OGHIST » de la Banque Mondiale, exercices 
 aujourd'hui) est téléchargé une fois dans `data/raw/` (non versionné). L'édition d'avril
 de l'année v connaît l'exercice v, publié en juillet v − 1 ; celle d'octobre, l'exercice
 v + 1, publié en juillet v. Un pays sans classement à cette date garde son groupe actuel.
+Sans le fichier, les étapes qui s'en servent s'arrêtent (`charger_ou_arreter`).
 """
 
 import os
+import sys
 import logging
+import zipfile
 from typing import Optional
 
 import pandas as pd
@@ -47,19 +50,34 @@ def lire(chemin: str = CHEMIN) -> pd.DataFrame:
     return pd.DataFrame(lignes, columns=["country_code", "exercice", "groupe"])
 
 
-def charger(chemin: str = CHEMIN) -> Optional[pd.DataFrame]:
-    """Le classement historique, téléchargé s'il manque ; None si indisponible."""
+def charger(chemin: str = CHEMIN) -> pd.DataFrame:
+    """
+    Le classement historique, téléchargé s'il manque. Lève `RuntimeError` s'il est
+    indisponible : se rabattre sur les groupes actuels réintroduirait le biais de sélection
+    que ce module écarte, et changerait les fourchettes d'un run à l'autre.
+    """
     try:
         if not os.path.exists(chemin):
             os.makedirs(os.path.dirname(chemin), exist_ok=True)
             reponse = requests.get(URL, timeout=120, headers={"User-Agent": "pib-mondial"})
             reponse.raise_for_status()
-            with open(chemin, "wb") as f:
+            # Écrit à côté puis renommé : un fichier interrompu passerait pour téléchargé
+            with open(chemin + ".partiel", "wb") as f:
                 f.write(reponse.content)
+            os.replace(chemin + ".partiel", chemin)
         return lire(chemin)
-    except (requests.RequestException, OSError, ValueError, KeyError) as e:
-        logging.warning(f"Classement historique des revenus indisponible ({e}) : groupes actuels conservés.")
-        return None
+    except (requests.RequestException, OSError, ValueError, KeyError, zipfile.BadZipFile) as e:
+        raise RuntimeError(f"Classement historique des revenus indisponible ({e}) : sans lui, les cas passés "
+                           f"seraient rangés selon les groupes actuels. Fichier attendu : {chemin}.") from e
+
+
+def charger_ou_arreter(chemin: str = CHEMIN) -> pd.DataFrame:
+    """`charger`, pour les étapes de la chaîne : sans classement, l'étape s'arrête (code de sortie 1)."""
+    try:
+        return charger(chemin)
+    except RuntimeError as e:
+        logging.error(f"{e} Étape interrompue.")
+        sys.exit(1)
 
 
 def a_l_edition(cas: pd.DataFrame, groupes: Optional[pd.DataFrame], colonne: str = "income_group") -> pd.DataFrame:

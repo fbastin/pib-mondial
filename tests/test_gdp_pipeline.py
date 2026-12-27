@@ -17,6 +17,7 @@ les fichiers réellement produits et se sautent d'eux-mêmes s'ils sont absents.
 import os
 import re
 import json
+from datetime import date
 
 import numpy as np
 import pandas as pd
@@ -544,6 +545,21 @@ class TestDeuxRapports:
         assert not (data / "plus_recent").exists()
         assert not (sorties / "plus_recent").exists()
 
+    def test_croissance_mondiale_injoignable_pas_reprise_du_run_precedent(self, tmp_path, monkeypatch):
+        """
+        Sans croissance mondiale, les probabilités de récession ne traitent pas les crises
+        mondiales à part : celle d'un run précédent, restée en place, passerait pour celle-ci.
+        """
+        data, _ = self._run(tmp_path, monkeypatch, pays_c_publie=True)
+        chemin = data / "processed" / "world_gdp_per_capita_growth.csv"
+        assert chemin.exists()
+
+        def injoignable(end_year=None):
+            raise RuntimeError("api.worldbank.org injoignable.")
+        monkeypatch.setattr(gdp_pipeline, "fetch_world_per_capita_growth", injoignable)
+        self._run(tmp_path, monkeypatch, pays_c_publie=True)
+        assert not chemin.exists()
+
     def test_note_de_la_page_de_resultats(self, tmp_path, monkeypatch):
         """Chaque page dit quel rapport elle présente et renvoie vers l'autre."""
         from pib.build_results_page import note_rapport
@@ -552,6 +568,17 @@ class TestDeuxRapports:
         note_recente = note_rapport(str(data / "plus_recent"), 2025)
         assert "Rapport de référence" in note_reference and "plus_recent/resultats_gdp.html" in note_reference
         assert "Pays C sort du classement" in note_recente and "../resultats_gdp.html" in note_recente
+
+
+class TestGraphiqueDesPrevisions:
+    def test_biais_pondere_par_horizon(self):
+        """Comme `np.average` par horizon ; sans poids positif, pas de valeur plutôt qu'une erreur."""
+        from pib.visualize_gdp import biais_pondere_par_horizon
+        ev = pd.DataFrame(dict(horizon=[1, 1, 1, 2, 3], erreur_vs_fmi=[1.0, 3.0, 9.0, 2.0, 5.0],
+                               poids_pib=[1.0, 3.0, np.nan, 0.0, 2.0]))
+        b = biais_pondere_par_horizon(ev)
+        assert b[1] == pytest.approx(np.average([1.0, 3.0], weights=[1.0, 3.0]))
+        assert 2 not in b.index and b[3] == pytest.approx(5.0)
 
 
 class TestHorizonAutomatique:
@@ -970,6 +997,27 @@ class TestBaseHistoriqueWEO:
         assert moyennes_dominees(synthese)
         assert not moyennes_dominees(synthese_par_horizon(evaluation.iloc[:-1]))
 
+    def test_onglet_sans_agregat_world(self, tmp_path, monkeypatch):
+        """
+        Un onglet sans l'agrégat World (balance courante, ou code du monde changé) : le biais
+        mondial est omis, celui d'un run précédent retiré, et l'évaluation va à son terme.
+        """
+        import sys
+        from pib import evaluate_forecasts
+        chemin = self._classeur(tmp_path, onglet="bca_gdp_bp6")
+        lignes = pd.read_excel(chemin, sheet_name="bca_gdp_bp6")
+        lignes[lignes["ISOAlpha_3Code"] != "G001"].to_excel(chemin, sheet_name="bca_gdp_bp6", index=False)
+        processed = tmp_path / "data" / "processed"
+        processed.mkdir(parents=True)
+        ancien = processed / "weo_world_bias_bca_gdp_bp6.csv"
+        ancien.write_text("reference,horizon\n")
+        monkeypatch.setattr(sys, "argv", ["evaluate_forecasts", "--data-dir", str(tmp_path / "data"),
+                                          "--output-dir", str(tmp_path / "outputs"), "--classeur", str(chemin),
+                                          "--indicateur", "bca_gdp_bp6"])
+        evaluate_forecasts.main()
+        assert (processed / "weo_forecast_bias_bca_gdp_bp6.csv").exists()
+        assert not ancien.exists()
+
     def test_classeur_absent_signale_clairement(self, tmp_path):
         from pib.evaluate_forecasts import lire_base_historique
         with pytest.raises(FileNotFoundError, match="LISEZ-MOI"):
@@ -997,8 +1045,43 @@ class TestEditionsAPI:
 
     def test_edition_courante_apres_un_automne(self):
         from pib.update_weo_editions import nommer_editions
-        assert nommer_editions(["WEO", "WEO_2025_OCT_VINTAGE"], horizon_courant=2031) == {
-            "WEO": "S2026", "WEO_2025_OCT_VINTAGE": "F2025"}
+        assert nommer_editions(["WEO", "WEO_2025_OCT_VINTAGE"], horizon_courant=2031,
+                               aujourd_hui=date(2026, 5, 1)) == {"WEO": "S2026", "WEO_2025_OCT_VINTAGE": "F2025"}
+
+    @staticmethod
+    def _courant(decalage=0.0):
+        return pd.DataFrame(dict(country_code=["FRA", "DEU"], country=["France", "Germany"], year=2026,
+                                 valeur=[0.7 + decalage, 0.9 + decalage]))
+
+    @classmethod
+    def _archive_du_printemps(cls, dossier):
+        """S2026 archivée depuis le flux courant, comme le serait un printemps relevé en mai."""
+        pd.DataFrame(dict(country_code=["FRA", "DEU", "FRA"], indicator=["NGDP_RPCH", "NGDP_RPCH", "NGDPD"],
+                          year=2026, value=[0.7, 0.9, 3200.0])).to_csv(dossier / "WEO_S2026.csv.gz", index=False)
+        return str(dossier)
+
+    def test_automne_suivant_non_pris_pour_le_printemps(self, tmp_path):
+        """
+        Après l'archive d'octobre 2025, avril et octobre 2026 s'étendent tous deux jusqu'en
+        2031. En automne, sans archive du printemps pour trancher, rien n'est deviné : sinon
+        octobre 2026 serait enregistré sous le nom d'avril, une fois pour toutes.
+        """
+        from pib.update_weo_editions import nommer_editions
+        with pytest.raises(RuntimeError, match="ambiguë"):
+            nommer_editions(["WEO", "WEO_2025_OCT_VINTAGE"], horizon_courant=2031, courant=self._courant(),
+                            archive=str(tmp_path), aujourd_hui=date(2026, 10, 20))
+
+    def test_printemps_confirme_par_son_archive(self, tmp_path):
+        from pib.update_weo_editions import nommer_editions
+        noms = nommer_editions(["WEO", "WEO_2025_OCT_VINTAGE"], horizon_courant=2031, courant=self._courant(),
+                               archive=self._archive_du_printemps(tmp_path), aujourd_hui=date(2026, 10, 20))
+        assert noms["WEO"] == "S2026"
+
+    def test_flux_qui_ne_sert_plus_le_printemps_archive(self, tmp_path):
+        from pib.update_weo_editions import nommer_editions
+        with pytest.raises(RuntimeError, match="ne sert plus"):
+            nommer_editions(["WEO", "WEO_2025_OCT_VINTAGE"], horizon_courant=2031, courant=self._courant(0.3),
+                            archive=self._archive_du_printemps(tmp_path), aujourd_hui=date(2026, 10, 20))
 
     def test_edition_courante_apres_un_printemps(self):
         from pib.update_weo_editions import nommer_editions
@@ -1047,8 +1130,17 @@ class TestEditionsAPI:
         return chemin
 
     @staticmethod
-    def _api(monkeypatch):
+    def _api(monkeypatch, dossier):
+        """API simulée au printemps 2026, sans édition archivée (`dossier` vide)."""
         from pib import update_weo_editions
+
+        class Printemps(date):
+            @classmethod
+            def today(cls):
+                return date(2026, 5, 1)
+
+        monkeypatch.setattr(update_weo_editions, "date", Printemps)
+        monkeypatch.setattr(update_weo_editions, "ARCHIVE", str(dossier / "weo_archive"))
         monkeypatch.setattr(update_weo_editions, "lister_flux", lambda: ["WEO", "WEO_2025_OCT_VINTAGE"])
         horizons = {"WEO": 2031, "WEO_2025_OCT_VINTAGE": 2030}
         monkeypatch.setattr(update_weo_editions, "lire_flux", lambda flux, ind: pd.DataFrame(
@@ -1057,7 +1149,7 @@ class TestEditionsAPI:
         return update_weo_editions
 
     def test_ajout_des_editions_absentes_du_classeur(self, tmp_path, monkeypatch):
-        module = self._api(monkeypatch)
+        module = self._api(monkeypatch, tmp_path)
         classeur = self._classeur(tmp_path, ["F2024", "F2025"])
         complement = tmp_path / "weo_editions_api.csv"
         module.mettre_a_jour(str(classeur), str(complement))
@@ -1072,7 +1164,7 @@ class TestEditionsAPI:
         Une édition que l'API ne sert plus reste dans le complément ; une édition arrivée
         entre-temps dans le classeur en sort.
         """
-        module = self._api(monkeypatch)
+        module = self._api(monkeypatch, tmp_path)
         classeur = self._classeur(tmp_path, ["F2025"])
         complement = tmp_path / "weo_editions_api.csv"
         pd.DataFrame([
@@ -1148,6 +1240,32 @@ class TestArchiveDesEditions:
         index = pd.read_csv(tmp_path / "index.csv")
         assert list(index["edition"]) == ["F2025", "S2026"]
         assert list(index["flux"]) == ["WEO_2025_OCT_VINTAGE", "WEO"]
+
+    @staticmethod
+    def _disque_plein(monkeypatch):
+        """`to_csv` qui s'interrompt après avoir commencé d'écrire, comme sur un disque plein."""
+        def interrompu(self, chemin, *args, **kwargs):
+            with open(chemin, "wb") as f:
+                f.write(b"\x1f\x8b")                         # début d'un gzip
+            raise OSError("disque plein")
+        monkeypatch.setattr(pd.DataFrame, "to_csv", interrompu)
+
+    def test_archive_interrompue_jamais_prise_pour_complete(self, tmp_path, monkeypatch):
+        """
+        Une archive n'est jamais réécrite : un fichier tronqué laissé sous son nom passerait
+        pour complet, et l'édition ne serait plus jamais téléchargée.
+        """
+        monkeypatch.setattr(update_weo_editions, "lire_edition_complete", lambda flux: pd.DataFrame(
+            dict(country_code="FRA", indicator="NGDPD", year=[2024], value=[1.0])))
+        monkeypatch.setattr(update_weo_editions, "lire_metadonnees",
+                            lambda flux, edition: pd.DataFrame(dict(country_code=["FRA"], METHODOLOGY=["SNA 2008"])))
+        self._disque_plein(monkeypatch)
+        with pytest.raises(OSError):
+            update_weo_editions.archiver_editions({"WEO": "S2026"}, str(tmp_path))
+        with pytest.raises(OSError):
+            update_weo_editions.archiver_metadonnees({"WEO": "S2026"}, str(tmp_path))
+        assert not (tmp_path / "WEO_S2026.csv.gz").exists()
+        assert not (tmp_path / "WEO_S2026_metadonnees.csv").exists()
 
     @staticmethod
     def _csv_metadonnees(colonnes=update_weo_editions.ATTRIBUTS_METHODE):
@@ -1318,6 +1436,20 @@ class TestErreursDeNiveau:
                        annee_millesime=2020, year=2020 + h, horizon=h, poids_pib=3000.0, valeur=2.0,
                        realise_fmi=(realise_h1 if h == 1 else 1.0), realise_bm=1.0) for h in horizons]
         return pd.DataFrame(lignes)
+
+    def test_fourchettes_d_un_run_precedent_retirees(self, tmp_path):
+        """
+        Fourchettes impossibles à recalculer (ici, sans synthèse du pipeline) : celles d'un run
+        précédent ne doivent pas rester en place, `pib.scenarios` les prendrait pour celles-ci.
+        """
+        from pib.evaluate_forecasts import FICHIERS_FOURCHETTES, evaluer_niveaux
+        processed = tmp_path / "processed"
+        processed.mkdir()
+        for nom in FICHIERS_FOURCHETTES:
+            (processed / nom).write_text("country_code\n")
+        evaluer_niveaux(self._evaluation(), pd.DataFrame(), str(tmp_path), str(tmp_path / "outputs"), groupes=None)
+        assert (processed / "weo_level_evaluation_ngdp_rpch.csv").exists()
+        assert not any((processed / nom).exists() for nom in FICHIERS_FOURCHETTES)
 
     def test_croissances_enchainees(self):
         from pib.evaluate_forecasts import erreurs_de_niveau
@@ -1712,6 +1844,30 @@ class TestScenariosPourLeTrafic:
         assert pib[(2028, "bas")] == pytest.approx(104.0 * 1.01 ** 2 * 0.8 * 1.10 / 1.14)
 
 
+    def test_echec_arrete_la_chaine(self, tmp_path, monkeypatch):
+        """
+        Sans fourchettes ou sans source, l'étape sort en erreur : `produire_rapports` s'arrête
+        avant que `pib.tirages` et `pib.export_terre` ne relisent les scénarios d'un run précédent.
+        """
+        import sys
+        from pib import scenarios
+        processed = tmp_path / "processed"
+        processed.mkdir()
+        monkeypatch.setattr(sys, "argv", ["scenarios", "--data-dir", str(tmp_path), "--cache", str(tmp_path / "cache")])
+        with pytest.raises(SystemExit) as fin:
+            scenarios.main()                                   # fourchettes absentes
+        assert fin.value.code == 1
+
+        (processed / "gdp_projection_bands_by_horizon.csv").write_text("country_code,year\n")
+
+        def injoignable(*args, **kwargs):
+            raise RuntimeError("https://sdmx.oecd.org injoignable.")
+        monkeypatch.setattr(scenarios, "telecharger", injoignable)
+        with pytest.raises(SystemExit) as fin:
+            scenarios.main()
+        assert fin.value.code == 1
+
+
 class TestChiffresCles:
     """Chiffres cités dans la documentation : mis en forme comme dans le texte, retrouvés après une relance."""
 
@@ -2052,6 +2208,29 @@ class TestPopulationONU:
         assert e.loc[("CCC", 2010), "classe_taille"] == GRANDS               # taille de l'année de la révision
         assert e.index.get_level_values("year").min() == 2001                 # après la révision
         assert e.index.get_level_values("year").max() == 2023                 # jusqu'à la dernière année estimée
+
+    def test_source_ou_revision_manquante_arrete_l_etape(self, tmp_path, monkeypatch):
+        """
+        Calibrées sans une révision sautée faute de réseau, les bornes changeraient d'un run à
+        l'autre, jusque dans terre.json : l'étape s'arrête en erreur, comme sans la révision actuelle.
+        """
+        import sys
+        from pib import population
+        monkeypatch.setattr(sys, "argv", ["population", "--data-dir", str(tmp_path), "--cache", str(tmp_path)])
+
+        def injoignable(*args, **kwargs):
+            raise RuntimeError("population.un.org injoignable.")
+        monkeypatch.setattr(population, "telecharger", injoignable)
+        with pytest.raises(SystemExit) as fin:
+            population.main()
+        assert fin.value.code == 1
+
+        monkeypatch.setattr(population, "telecharger", lambda url, chemin: chemin)
+        monkeypatch.setattr(population, "lire_actuelle", lambda chemin: self._actuelle())
+        monkeypatch.setattr(population, "collecter", lambda: [r for r in population.REVISIONS if r != 2010])
+        with pytest.raises(SystemExit) as fin:
+            population.main()
+        assert fin.value.code == 1
 
     def test_erreur_de_croissance_ecarte_la_population_de_depart(self):
         """Une révision qui se trompe sur la population de départ mais pas sur la croissance : erreur de croissance nulle."""
@@ -2394,6 +2573,31 @@ class TestGroupesDeRevenuALEdition:
         assert ("YEM", 2012) not in g.index                 # « .. » : pas de classement
         assert "xx" not in g.index.get_level_values(0)
 
+    def test_classement_indisponible_arrete_l_etape(self, tmp_path, monkeypatch):
+        """
+        Sans classement historique, les cas passés seraient rangés selon les groupes actuels :
+        le biais de sélection que le module écarte. L'étape s'arrête, et un téléchargement
+        interrompu ne laisse pas de fichier qui passerait pour le classement.
+        """
+        from pib import groupes_revenu
+
+        class Interrompue:
+            def raise_for_status(self):
+                pass
+
+            @property
+            def content(self):
+                raise OSError("connexion coupée")
+
+        monkeypatch.setattr(groupes_revenu.requests, "get", lambda *a, **k: Interrompue())
+        chemin = str(tmp_path / "oghist.xlsx")
+        with pytest.raises(RuntimeError, match="groupes actuels"):
+            groupes_revenu.charger(chemin)
+        assert not os.path.exists(chemin)
+        with pytest.raises(SystemExit) as fin:
+            groupes_revenu.charger_ou_arreter(chemin)
+        assert fin.value.code == 1
+
     def test_groupe_a_l_edition(self):
         from pib.groupes_revenu import a_l_edition
         groupes = pd.DataFrame({"country_code": "POL", "exercice": [2011, 2012, 2013],
@@ -2430,6 +2634,24 @@ class TestEcartParSousEchantillon:
         assert e.loc["sans la Chine ni l'Inde", "ecart"] == pytest.approx(0.0, abs=1e-3)
         assert e.loc["tous les cas", "ecart_pondere_pib"] == pytest.approx(5 * 20 / 28, abs=1e-3)
         assert e.loc["revenu élevé", "ecart_pondere_pib"] == pytest.approx(0.0, abs=1e-3)
+
+
+    def test_annees_sans_poids_dans_un_tirage(self):
+        """
+        Avec `--start-year 2010`, les années visées avant 2010 n'ont pas de PIB, donc un poids
+        nul. Dans le sous-échantillon des éditions 2000-2007 (années 2005 à 2012), un tirage
+        sur 43 environ n'en contient que de telles : sa moyenne pondérée n'existe pas, sans
+        arrêter l'étape.
+        """
+        from pib import calibration as c
+        lignes = [dict(country_code=code, annee_millesime=annee, year=annee + 5, methode=methode,
+                       income_group="HIC", poids_pib=np.nan if annee + 5 < 2010 else 1.0,
+                       score_intervalle=4.0 if methode == c.METHODE_RETENUE else 5.0, couvert=True, bas=-1.0, haut=1.0)
+                  for code in ("FRA", "DEU", "USA", "JPN", "GBR", "ITA", "CAN", "ESP", "NLD", "BEL", "AUT", "CHE", "SWE")
+                  for annee in range(2000, 2015) for methode in c.METHODES]
+        e = c.ecart_par_sous_echantillon(pd.DataFrame(lignes), tirages=200).set_index("sous_echantillon")
+        assert e.loc["éditions 2000-2007", "ecart_pondere_pib"] == pytest.approx(-1.0)     # la retenue fait mieux
+        assert e.loc["éditions 2000-2007", "ecart_pondere_pib_ic95_haut"] == pytest.approx(-1.0)
 
 
 class TestFourchettesDeLongTerme:
@@ -2701,6 +2923,16 @@ class TestMillesimesBanqueMondiale:
         assert len(appels) == 3 * len(millesimes_bm.SERIES)
         assert len(pd.read_csv(tmp_path / "index.csv")) == 3
         assert set(millesimes_bm.charger_archive(str(tmp_path))["version"]) == {200107, 200207, 200607}
+
+    def test_archive_interrompue_jamais_prise_pour_complete(self, tmp_path, monkeypatch):
+        """Un fichier tronqué laissé sous son nom passerait pour archivé, et arrêterait chaque run suivant."""
+        from pib import millesimes_bm
+        monkeypatch.setattr(millesimes_bm, "lire_millesime",
+                            lambda v, s: pd.DataFrame(dict(country_code=["USA"], year=[2008], value=[1.0])))
+        TestArchiveDesEditions._disque_plein(monkeypatch)
+        with pytest.raises(OSError):
+            millesimes_bm.archiver_millesimes(str(tmp_path), ["200107"])
+        assert millesimes_bm.millesimes_archives(str(tmp_path)) == []
 
     def test_revisions_depuis_la_premiere_publication(self):
         from pib.millesimes_bm import revisions_depuis_publication

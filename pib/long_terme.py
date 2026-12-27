@@ -257,7 +257,7 @@ def main():
         return
     evaluation = pd.read_csv(chemin)
     # Groupe de revenu connu à la date de l'édition : le groupe actuel introduirait un biais de sélection
-    erreurs = groupes_revenu.a_l_edition(erreurs_prolongees(evaluation), groupes_revenu.charger())
+    erreurs = groupes_revenu.a_l_edition(erreurs_prolongees(evaluation), groupes_revenu.charger_ou_arreter())
     synthese(erreurs).to_csv(os.path.join(processed, FICHIER_ERREURS), index=False, encoding="utf-8-sig")
     retenues = cas_pour_les_fourchettes(erreurs)
     bandes, lois = lisser(quantiles_par_groupe(retenues))

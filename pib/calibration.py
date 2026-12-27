@@ -37,6 +37,7 @@ from pib import groupes_revenu
 from pib.evaluate_forecasts import (
     MIN_CAS_CELLULE,
     QUANTILES_FOURCHETTE,
+    _moyenne_ponderee,
     classes_de_croissance,
     frequences_de_recul,
     lire_croissance_mondiale,
@@ -230,8 +231,8 @@ def scores_fourchettes(previsions: pd.DataFrame, tirages: int = TIRAGES) -> pd.D
         def stats(t):
             return {"couverture_pct": t["couvert"].mean() * 100, "score_intervalle": t["score_intervalle"].mean(),
                     "crps": t["crps"].mean(), "ecart_score_retenue": t["ecart"].mean(),
-                    "score_intervalle_pondere_pib": np.average(t["score_intervalle"], weights=t["poids"]),
-                    "ecart_score_retenue_pondere_pib": np.average(t["ecart"], weights=t["poids"])}
+                    "score_intervalle_pondere_pib": _moyenne_ponderee(t["score_intervalle"], t["poids"]),
+                    "ecart_score_retenue_pondere_pib": _moyenne_ponderee(t["ecart"], t["poids"])}
         lignes.append({"methode": methode, "retenue": methode == METHODE_RETENUE, "cas": len(table),
                        "editions_testees": f"{int(table['annee_millesime'].min())}-{int(table['annee_millesime'].max())}",
                        "largeur_mediane": (table["haut"] - table["bas"]).median(), **stats(table),
@@ -266,10 +267,12 @@ def ecart_par_sous_echantillon(previsions: pd.DataFrame, methode: str = "groupe 
     autre = p[p["methode"] == methode].set_index(cles)
     table = autre.assign(ecart=retenue["score_intervalle"] - autre["score_intervalle"],
                          couvert_retenue=retenue["couvert"]).reset_index()
+    # Poids nul pour les années visées avant le début de la série unifiée (`--start-year`) : un
+    # tirage du bootstrap peut n'en contenir que de telles, sa moyenne pondérée est alors NaN
     table["poids"] = table["poids_pib"].fillna(0)
 
     def stats(t):
-        return {"ecart": t["ecart"].mean(), "ecart_pondere_pib": np.average(t["ecart"], weights=t["poids"])}
+        return {"ecart": t["ecart"].mean(), "ecart_pondere_pib": _moyenne_ponderee(t["ecart"], t["poids"])}
 
     lignes = []
     for nom, filtre in SOUS_ECHANTILLONS.items():
@@ -366,7 +369,7 @@ def main():
     if monde is None:
         logging.warning("Croissance mondiale absente : pas de probabilités avec les crises mondiales à part.")
     # Cas passés classés selon le groupe de revenu connu à leur édition (voir `pib.groupes_revenu`)
-    niveaux = groupes_revenu.a_l_edition(pd.read_csv(niveaux_csv), groupes_revenu.charger())
+    niveaux = groupes_revenu.a_l_edition(pd.read_csv(niveaux_csv), groupes_revenu.charger_ou_arreter())
     previsions = previsions_en_temps_reel(niveaux, args.horizon, monde=monde)
     if previsions.empty:
         logging.warning("Aucune édition testable en temps réel.")

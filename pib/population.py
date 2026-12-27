@@ -75,6 +75,7 @@ Sorties dans `data/processed/` :
 
 import io
 import os
+import sys
 import logging
 import zipfile
 import argparse
@@ -418,19 +419,25 @@ def main():
     parser.add_argument("--cache", type=str, default=CACHE)
     args = parser.parse_args()
     processed = os.path.join(args.data_dir, "processed")
+    # Une source injoignable arrête l'étape (code de sortie 1), sans rien écrire : les bornes d'un
+    # run précédent ne doivent pas passer pour celles-ci, ni des bornes calées sur une partie des
+    # révisions changer d'un run à l'autre selon le réseau
     try:
         actuelle = lire_actuelle(telecharger(WPP, os.path.join(args.cache, FICHIER_WPP)))
     except RuntimeError as e:
-        logging.error(f"{e} Évaluation de la population omise.")
-        return
+        logging.error(f"{e} Évaluation de la population interrompue.")
+        sys.exit(1)
     obtenues = collecter()
-    if not obtenues:
-        logging.warning("Aucune révision passée de l'ONU disponible : évaluation de la population omise.")
-        return
+    manquantes = [r for r in REVISIONS if r not in obtenues]
+    if manquantes:
+        logging.error(f"Révisions de l'ONU indisponibles : {', '.join(map(str, manquantes))}. "
+                      "Évaluation de la population interrompue.")
+        sys.exit(1)
+    groupes_historiques = groupes_revenu.charger_ou_arreter()
     revisions = {r: lire_revision(chemin_revision(r)) for r in obtenues}
     unifie = pd.read_csv(unified_csv_path(args.data_dir), usecols=["country_code", "income_group"])
     groupes = unifie.drop_duplicates("country_code").set_index("country_code")["income_group"]
-    e = avec_groupe(erreurs(revisions, actuelle), groupes, groupes_revenu.charger())
+    e = avec_groupe(erreurs(revisions, actuelle), groupes, groupes_historiques)
     m = ecarts_normalises(e, bornes_actuelles(actuelle))
     table = synthese(m)
     table.round(3).to_csv(os.path.join(processed, FICHIER_ERREURS), index=False, encoding="utf-8-sig")

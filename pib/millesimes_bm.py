@@ -95,7 +95,11 @@ def archiver_millesimes(dossier: str = ARCHIVE, versions: list = None) -> list:
     for version in (v for v in versions if v not in presentes):
         table = pd.concat([lire_millesime(version, serie).assign(series=serie) for serie in SERIES],
                           ignore_index=True)[["country_code", "series", "year", "value"]]
-        table.to_csv(os.path.join(dossier, f"WDI_{version}.csv.gz"), index=False)
+        # Écrit à côté puis renommé : un fichier interrompu passerait pour archivé, et ne
+        # serait plus jamais retéléchargé
+        chemin = os.path.join(dossier, f"WDI_{version}.csv.gz")
+        table.to_csv(chemin + ".partiel", index=False, compression="gzip")
+        os.replace(chemin + ".partiel", chemin)
         index = os.path.join(dossier, "index.csv")
         pd.DataFrame([{"version": version, "extrait_le": date.today().isoformat(), "valeurs": len(table)}]).to_csv(
             index, mode="a", header=not os.path.exists(index), index=False)

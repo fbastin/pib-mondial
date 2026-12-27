@@ -5,6 +5,22 @@ L'usage courant est décrit dans le `README.md`, la méthode dans `documentation
 
 ---
 
+## 🔧 Correctifs du 27 Décembre 2026
+
+Une revue de tout le dépôt a relevé sept défauts. Aucun ne se manifeste sur les données actuelles : chacun attendait une panne réseau, une interruption, une option ou une relance mal tombée.
+
+1. **Des étapes qui échouaient en silence.** Si l'OCDE, l'ONU ou l'API des régions étaient injoignables, `pib.scenarios` et `pib.population` journalisaient l'erreur et sortaient avec le code 0. La chaîne continuait alors sur les scénarios et les bornes du run précédent, jusqu'à un `terre.json` portant la version de la nouvelle extraction. C'est ce que le README dit impossible. Ces étapes sortent désormais en erreur, comme `pib.scenarios` sans fourchettes. Là où la chaîne continue sans une sortie, celle du run précédent est retirée : fourchettes que `evaluate_forecasts` ne peut recalculer, croissance mondiale injoignable, biais mondial d'un onglet sans agrégat World.
+2. **Avril et octobre d'une même année confondus.** L'édition du flux courant se déduit de la dernière archive de l'API, puis se vérifie par l'horizon. Après un automne, le printemps et l'automne suivants s'étendent pourtant jusqu'à la même année. Si l'API servait octobre 2027 avant d'archiver avril 2027 sous son nom, octobre aurait été enregistré comme avril, sans jamais être réécrit. Le printemps n'est plus retenu qu'avant septembre, ou si le flux sert encore, valeur pour valeur, le printemps déjà archivé. Sinon le script s'arrête. Vérifié le 27 décembre 2026 : les archives d'avril et d'octobre 2026 sont identiques à leur flux, et les deux éditions diffèrent pour 206 pays sur 208.
+3. **Révisions de l'ONU et classement des revenus manquants.** Une révision passée de l'ONU indisponible était sautée, et les bornes de population se calaient sur les autres : elles changeaient d'un run à l'autre selon le réseau. Sans le classement historique des revenus, les fourchettes reprenaient les groupes actuels, c'est-à-dire le biais de sélection que ce classement doit écarter. Dans les deux cas, l'étape s'arrête désormais (`groupes_revenu.charger_ou_arreter`).
+4. **Archives tronquées.** Les éditions du WEO et des WDI, leurs métadonnées et le classement des revenus étaient écrits directement sous leur nom. Interrompu (Ctrl-C, disque plein), un fichier passait pour archivé : il n'était plus jamais retéléchargé, arrêtait chaque run suivant, ou finissait dans git. Ces fichiers sont maintenant écrits à côté (`.partiel`, ignoré par git) puis renommés, comme les téléchargements de `pib.scenarios`.
+5. **pandas 2.2 requis sans le dire.** Le biais pondéré du graphique d'exactitude passait par `groupby.apply(include_groups=False)`, une option de pandas 2.2, alors que `requirements.txt` accepte pandas 2.0. Il se calcule désormais par sommes (`visualize_gdp.biais_pondere_par_horizon`).
+6. **Onglet sans agrégat World.** Avec `--indicateur bca_gdp_bp6`, ou si le code du monde changeait, `evaluer_monde` rendait un tableau sans colonnes, sur lequel `synthese_par_horizon` levait KeyError. Le biais mondial est désormais omis dans ce cas.
+7. **Division par zéro dans le bootstrap.** Avec `--start-year 2010`, les années visées avant 2010 n'ont pas de poids. Environ un tirage sur 43 du sous-échantillon « éditions 2000-2007 » ne contenait que de telles années, et `np.average` arrêtait la calibration. Une moyenne pondérée sans poids est désormais vide.
+
+269 tests ; les treize nouveaux échouent sur le code d'avant. Les trois qui n'y tournaient pas, faute d'un nom nouveau, sont rattrapés par mutation du nouveau code (confirmation du printemps retirée, fourchettes gardées, poids nuls conservés).
+
+---
+
 ## 🔍 Population : Contrôle Hors Échantillon sans Années Communes (20 Décembre 2026)
 
 Suite de l'entrée précédente, qui laissait à faire une échelle propre à chaque pays. Essayée hors échantillon, elle n'apporte rien ; l'essai a montré que le contrôle lui-même mélangeait calage et test.

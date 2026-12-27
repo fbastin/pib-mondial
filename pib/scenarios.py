@@ -68,6 +68,7 @@ Les données de l'OCDE et de l'ONU sont téléchargées une fois dans `data/raw/
 """
 
 import os
+import sys
 import json
 import time
 import logging
@@ -359,16 +360,19 @@ def main():
 
     processed = os.path.join(args.data_dir, "processed")
     bandes_csv = os.path.join(processed, "gdp_projection_bands_by_horizon.csv")
+    # Sans fourchettes ou sans source, l'étape s'arrête (code de sortie 1), sans rien écrire :
+    # la suite de la chaîne (`pib.tirages`, `pib.export_terre`) relirait sinon les scénarios d'un
+    # run précédent comme ceux de ce rapport
     if not os.path.exists(bandes_csv):
-        logging.warning(f"{bandes_csv} absent : lancer d'abord pib.evaluate_forecasts. Scénarios omis.")
-        return
+        logging.error(f"{bandes_csv} absent : lancer d'abord pib.evaluate_forecasts. Scénarios interrompus.")
+        sys.exit(1)
     try:
         ocde = lire_ocde(telecharger(OCDE, os.path.join(args.cache, FICHIER_OCDE), params={"format": "csvfile"}))
         wpp = lire_wpp(telecharger(WPP, os.path.join(args.cache, FICHIER_WPP)))
         regions = regions_banque_mondiale()
     except RuntimeError as e:
-        logging.error(f"{e} Scénarios de long terme omis.")
-        return
+        logging.error(f"{e} Scénarios interrompus.")
+        sys.exit(1)
 
     unifie = pd.read_csv(unified_csv_path(args.data_dir))
     chemin_long_terme = os.path.join(processed, FICHIER_BANDES)

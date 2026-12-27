@@ -422,6 +422,16 @@ def plot_source_discrepancy(df_unified: pd.DataFrame, years: dict, output_dir: s
     logging.info(f"Graphique enregistré : {output_png}")
 
 
+def biais_pondere_par_horizon(ev: pd.DataFrame) -> pd.Series:
+    """
+    Erreur moyenne (`erreur_vs_fmi`) pondérée par `poids_pib`, par horizon ; les cas sans
+    poids positif sont écartés. Par sommes plutôt que par `groupby.apply`, dont l'option
+    `include_groups` demande pandas 2.2.
+    """
+    p = ev[ev["poids_pib"] > 0]
+    return (p["erreur_vs_fmi"] * p["poids_pib"]).groupby(p["horizon"]).sum() / p.groupby("horizon")["poids_pib"].sum()
+
+
 def plot_forecast_accuracy(data_dir: str = "data", output_dir: str = "outputs"):
     """
     Exactitude des prévisions du FMI, par horizon et par année visée.
@@ -449,9 +459,7 @@ def plot_forecast_accuracy(data_dir: str = "data", output_dir: str = "outputs"):
 
     # Biais pondéré par le PIB de l'année visée : ce que l'erreur pèse dans l'économie mondiale
     if "poids_pib" in ev.columns:
-        pondere = (ev.dropna(subset=["poids_pib"]).groupby("horizon")
-                   .apply(lambda g: np.average(g["erreur_vs_fmi"], weights=g["poids_pib"]), include_groups=False))
-        par_h["pondere"] = par_h["horizon"].map(pondere)
+        par_h["pondere"] = par_h["horizon"].map(biais_pondere_par_horizon(ev))
 
     x = par_h["horizon"]
     ax1.bar(x - 0.2, par_h["biais"], 0.4, color="#e67e22", label="Biais moyen")

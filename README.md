@@ -107,7 +107,7 @@ python produire_rapports.py [--start-year 2000] [--end-year AAAA] [--fcst-end AA
 
 Les chiffres suivis (`docs/chiffres_cles.json`) ne couvrent pas tout : les autres chiffres des sections touchées sont à relire.
 
-**Un échec interrompt tout.** Chaque requête est retentée trois fois. Si une source ou un indicateur reste injoignable, ou si les bornes sont incohérentes (prévision qui ne suit pas immédiatement l'historique), l'étape s'arrête avec un code de sortie non nul, sans rien écrire, et la chaîne s'interrompt : elle n'enchaîne jamais sur des données partielles ou sur celles d'un run précédent.
+**Un échec interrompt tout.** Chaque requête est retentée trois fois. Si une source ou un indicateur reste injoignable, ou si les bornes sont incohérentes (prévision qui ne suit pas immédiatement l'historique), l'étape s'arrête avec un code de sortie non nul, sans rien écrire, et la chaîne s'interrompt : elle n'enchaîne jamais sur des données partielles ou sur celles d'un run précédent. Il en va de même d'une révision passée de l'ONU, du classement historique des revenus ou des fourchettes qu'attendent les scénarios. Seule la croissance mondiale fait exception : injoignable, elle manque aux probabilités de récession, qui ne traitent plus les crises mondiales à part, et celle d'un run précédent est retirée. Les archives (éditions du WEO et des WDI, classement des revenus) sont écrites à côté puis renommées : un fichier interrompu ne passe jamais pour archivé.
 
 ### Étape par étape
 
@@ -165,7 +165,7 @@ jupyter nbconvert --to html --execute --ExecutePreprocessor.kernel_name=julia-1.
 ### Tests
 
 ```bash
-pytest                      # 238 tests, sans accès réseau
+pytest                      # 269 tests, sans accès réseau
 pytest -m "not donnees"     # sans les contrôles sur les fichiers produits
 ```
 
@@ -327,7 +327,7 @@ Classer chaque colonne sur les pays qu'elle couvre faussait 140 écarts de rang 
 
 Mesurer si les prévisions étaient bonnes suppose les publications **d'époque**. Le FMI les consolide dans la *WEO Historical Forecasts Database* : 73 éditions depuis 1990, 201 entités, horizons −2 à +5. Le fichier se télécharge manuellement (le site refuse les scripts) et se dépose dans `data/raw/WEOhistorical.xlsx` — voir `data/raw/LISEZ-MOI-WEOhistorical.md`.
 
-**Les éditions plus récentes que le classeur arrivent seules.** L'API SDMX du FMI (`api.imf.org`), qui accepte les scripts, sert l'édition courante du WEO et quelques éditions archivées, aux mêmes valeurs que le classeur. `pib.update_weo_editions` ajoute celles qui manquent au classeur dans `data/raw/weo_editions_api.csv`, versionné, que l'évaluation lit en complément ; `produire_rapports.py` le lance à chaque exécution. L'édition d'octobre 2026, `F2026`, a ainsi été ajoutée sans téléchargement, le 16 octobre 2026. Retélécharger le classeur reste possible : pour une édition présente des deux côtés, le classeur fait foi. L'API ne dit pas quelle édition porte son flux courant : elle est déduite de la plus récente archive (après `S2026`, c'est `F2026`) et vérifiée par la dernière année servie (année de l'édition + 5) ; sinon le script s'arrête plutôt que de deviner.
+**Les éditions plus récentes que le classeur arrivent seules.** L'API SDMX du FMI (`api.imf.org`), qui accepte les scripts, sert l'édition courante du WEO et quelques éditions archivées, aux mêmes valeurs que le classeur. `pib.update_weo_editions` ajoute celles qui manquent au classeur dans `data/raw/weo_editions_api.csv`, versionné, que l'évaluation lit en complément ; `produire_rapports.py` le lance à chaque exécution. L'édition d'octobre 2026, `F2026`, a ainsi été ajoutée sans téléchargement, le 16 octobre 2026. Retélécharger le classeur reste possible : pour une édition présente des deux côtés, le classeur fait foi. L'API ne dit pas quelle édition porte son flux courant : elle est déduite de la plus récente archive (après `S2026`, c'est `F2026`) et vérifiée par la dernière année servie (année de l'édition + 5) ; sinon le script s'arrête plutôt que de deviner. Après un automne, cette vérification ne suffit pas : le printemps suivant et l'automne suivant s'étendent jusqu'à la même année. Le printemps n'est alors retenu qu'avant septembre, ou si le flux sert encore, valeur pour valeur, le printemps déjà archivé (deux éditions successives diffèrent pour 206 pays sur 208).
 
 L'horizon se déduit de l'écart entre l'année visée et l'édition qui la projette. Les valeurs d'horizon négatif sont des **ré-estimations du passé**, pas des prévisions, et sont écartées de l'évaluation. Les codes propres au classeur (`KOS` pour le Kosovo, `WBG` pour la Cisjordanie et Gaza) sont convertis vers ceux de la Banque Mondiale.
 
@@ -551,7 +551,7 @@ Ce fichier désigne aussi la série du dernier run. Plusieurs `gdp_unified_<déb
 
 ## ✅ Tests des invariants
 
-238 tests, dans `tests/`, sans accès réseau. Ils portent sur les propriétés que les défauts rencontrés violaient **sans lever d'erreur** — le mode de défaillance de ce projet est la colonne vide ou le classement faux, pas l'exception :
+269 tests, dans `tests/`, sans accès réseau. Ils portent sur les propriétés que les défauts rencontrés violaient **sans lever d'erreur** — le mode de défaillance de ce projet est la colonne vide ou le classement faux, pas l'exception :
 
 | Invariant | Ce qu'il empêche |
 |---|---|
@@ -569,13 +569,14 @@ Ce fichier désigne aussi la série du dernier run. Plusieurs `gdp_unified_<déb
 | La référence Banque Mondiale ne sert qu'à la croissance | Une inflation projetée comparée à la croissance observée |
 | Le rapport de référence reste quasi complet, le plus récent s'y ajoute sans le remplacer | Un classement privé des Émirats faute de donnée 2025, ou un rapport périmé laissé en place |
 | L'horizon suit l'édition du WEO, sans projection isolée | Une année projetée téléchargée puis écartée, ou une série prolongée par un seul pays |
-| Une édition lue dans l'API n'est nommée que si l'horizon servi le confirme ; complément cumulatif, classeur prioritaire | Des prévisions d'octobre attribuées à avril, ou une édition perdue quand l'API cesse de la servir |
+| Une édition lue dans l'API n'est nommée que si l'horizon servi le confirme, et, après un automne, que si la date ou l'archive du printemps la confirme ; complément cumulatif, classeur prioritaire | Des prévisions d'octobre attribuées à avril, ou une édition perdue quand l'API cesse de la servir |
 | Biais pondéré par le PIB ; intervalle groupé par année visée ; récessions exclues à part | Un biais « d'un point » valant pour le pays moyen, présenté comme mondial et précis |
 | Erreur de niveau : croissances enchaînées, interrompues au premier réalisé manquant | Un niveau « réalisé » reconstitué par-dessus une année inconnue |
 | Fourchette par classe de croissance projetée et groupe de revenu, calibration vérifiée sur une période ultérieure ; bornes dans le bon sens | Une fourchette tirée d'un biais national qui ne se reproduit pas, ou une fourchette inversée |
 | Pente d'efficience et croissance cumulée projetée exactes | Un biais mesuré sans tenir compte de l'ampleur de la croissance annoncée |
 | Prévision naïve limitée à ce que le FMI savait ; avril et octobre séparés ; monde contre le seul FMI | Un étalon qui voit l'avenir, deux éditions confondues, ou un biais mondial gonflé par une pondération différente |
-| Archive : chaque édition et ses métadonnées une seule fois, telles que servies | Une publication d'époque remplacée par une version corrigée après coup |
+| Archive : chaque édition et ses métadonnées une seule fois, telles que servies ; un fichier interrompu (WEO, WDI, classement des revenus) jamais pris pour archivé | Une publication d'époque remplacée par une version corrigée après coup, ou une archive tronquée qui passe pour complète |
+| Une étape qui ne peut produire ses sorties s'arrête en erreur (scénarios, population, classement des revenus), ou retire celles d'un run précédent (fourchettes, croissance et biais mondiaux) ; pas d'agrégat World, pas de biais mondial ; moyenne pondérée sans poids : vide | Des scénarios et un `terre.json` bâtis sur les sorties d'un run précédent, des bornes calées sur une partie des révisions de l'ONU, ou une étape qui plante |
 | PIB en volume par habitant = volume / population raccordée, observé comme projeté ; une population manquante laisse la case vide | Un PIB par habitant projeté sur une population d'une autre source, ou inventé |
 | Récessions : pire année des horizons 1 à h, interrompue au premier réalisé manquant ; premières économies comptées par édition | Un recul de l'année de l'édition compté comme imprévu, ou « 20 premières économies » qui n'en comptaient que 10 |
 | Révisions entre éditions consécutives seulement, étapes dans l'ordre ; historique contrôlé sur une année observée ; changements de norme et d'année de base lus dans les métadonnées du FMI, indéterminés quand elles manquent | Une révision calculée par-dessus une édition manquante, une révision de l'inflation prévue prise pour un changement d'année de base, ou un changement d'année de base manqué faute d'inflation |
@@ -584,7 +585,7 @@ Ce fichier désigne aussi la série du dernier run. Plusieurs `gdp_unified_<déb
 | Commentaires de la page déduits des chiffres | Une conclusion écrite d'avance que la prochaine édition démentirait |
 | Scénarios pour le trafic : bornes et corrections dans le bon sens, croissance de l'OCDE du pays sinon de sa région, variantes de population de l'ONU appliquées aux seules années projetées | Un scénario bas plus haut que le central, ou une population « basse » qui modifie le passé observé |
 | Au-delà de l'horizon du FMI : dérive tirée des seules années connues à la date de l'édition ; loi ajustée sur les horizons assez fournis, y compris quand un quantile change de signe ; fourchette du pays conservée à l'horizon du FMI puis élargie, bornes basse et haute dans le bon sens | Une dérive qui connaît l'année en cours, une loi tirée de deux éditions, ou une fourchette qui saute en 2032 |
-| Fourchettes : cas passés classés selon le groupe de revenu publié avant leur édition (avril : exercice v ; octobre : v + 1), groupe actuel à défaut | Des pays devenus riches en dépassant les prévisions comptés parmi les riches dès 1999 |
+| Fourchettes : cas passés classés selon le groupe de revenu publié avant leur édition (avril : exercice v ; octobre : v + 1), groupe actuel à défaut pour un pays non classé ; sans le classement, l'étape s'arrête | Des pays devenus riches en dépassant les prévisions comptés parmi les riches dès 1999 |
 | Population : erreur projetée / estimée − 1 après la révision, jusqu'à la dernière année estimée ; taille du pays donnée par la révision pour son année ; bornes calibrées jamais plus étroites que celles de l'ONU, absentes du passé observé | Des bornes calibrées sur des pays rangés selon leur taille future, ou une population « haute » qui modifie le passé |
 | Variante élargie des pays riches : identique aux bornes retenues jusqu'en 2031, milieu figé au-delà du dernier horizon ajusté, largeur jamais sous le plancher, autres groupes inchangés | Une variante qui saute en 2032, ou qui touche les pays qu'elle ne vise pas |
 | PIB par habitant des tirages : PIB total du tirage divisé par sa population | Une population surprise sans effet sur le revenu par habitant |

@@ -60,6 +60,10 @@ INDICATEURS_SDMX = {
 # Comme le classeur : chaque édition ré-estime deux ans de passé et projette cinq ans
 HORIZONS = range(-2, 6)
 
+# L'édition d'automne ne paraît pas avant ce mois (du 10 au 22 octobre, de 2020 à 2025) : avant,
+# un flux courant qui s'étend aussi loin que l'édition de printemps ne peut être qu'elle
+MOIS_AUTOMNE = 9
+
 # Métadonnées de méthode que le FMI attache à la croissance du PIB réel de chaque pays :
 # norme des comptes nationaux (SCN 1993, SCN 2008, SEC 2010…), année de base des prix
 # constants, chaînage des volumes, notes, dernière année observée, source, mise à jour
@@ -78,7 +82,8 @@ def lister_flux() -> list:
     return sorted(f["id"] for f in flux if f["id"] == FLUX_COURANT or MOTIF_ARCHIVE.match(f["id"]))
 
 
-def nommer_editions(flux: list, horizon_courant: int) -> dict:
+def nommer_editions(flux: list, horizon_courant: int, courant: pd.DataFrame = None,
+                    archive: str = None, aujourd_hui: date = None) -> dict:
     """
     Associe à chaque flux le nom d'édition du classeur (`S2026`, `F2025`).
 
@@ -86,7 +91,10 @@ def nommer_editions(flux: list, horizon_courant: int) -> dict:
     flux courant, non : c'est l'édition qui suit la plus récente archive — le printemps
     suivant après un automne, l'automne de la même année après un printemps. Sa dernière
     année servie, cinq ans après celle de l'édition, doit le confirmer ; sinon rien n'est
-    deviné.
+    deviné. Après un automne, elle ne suffit pas (voir `confirmer_printemps`).
+
+    `courant` : valeurs du flux courant (`lire_flux`, NGDP_RPCH) ; `archive` : dossier des
+    éditions archivées ; `aujourd_hui` : par défaut, la date du jour.
     """
     noms = {}
     for f in flux:
@@ -106,8 +114,50 @@ def nommer_editions(flux: list, horizon_courant: int) -> dict:
             raise RuntimeError(
                 f"Édition courante du WEO incohérente : après {derniere}, {courante} devrait "
                 f"s'étendre jusqu'en {int(courante[1:]) + 5}, l'API sert jusqu'en {horizon_courant}.")
+        if courante[0] == "S":
+            confirmer_printemps(courante, courant, archive, aujourd_hui or date.today())
         noms[FLUX_COURANT] = courante
     return noms
+
+
+def confirmer_printemps(edition: str, courant: pd.DataFrame, archive: str, aujourd_hui: date) -> None:
+    """
+    Vérifie que le flux courant porte bien l'édition de printemps `edition` (`S2027`).
+
+    Après l'archive d'un automne (`F2026`), le flux courant devrait porter le printemps
+    suivant. Mais l'automne suivant (`F2027`) s'étend jusqu'à la même année : si l'API le
+    sert avant d'archiver le printemps sous son nom, l'horizon ne les distingue pas, et
+    l'automne serait enregistré sous le nom du printemps, une fois pour toutes. Deux preuves
+    sont admises :
+
+    - avant septembre (`MOIS_AUTOMNE`), l'édition d'automne de l'année n'est pas parue ;
+    - le printemps a déjà été archivé, et le flux courant le sert encore, valeur pour
+      valeur. Deux éditions successives diffèrent pour presque tous les pays (206 sur 208
+      entre avril et octobre 2026), une même édition jamais (archives d'avril 2026 et
+      d'octobre 2026 identiques à leur flux, vérifié le 27 décembre 2026).
+
+    Sinon, lève `RuntimeError` plutôt que de deviner.
+    """
+    annee = int(edition[1:])
+    automne = date(annee, MOIS_AUTOMNE, 1)
+    if aujourd_hui < automne:
+        return
+    chemin = os.path.join(archive, f"WEO_{edition}.csv.gz") if archive else None
+    if chemin and courant is not None and os.path.exists(chemin):
+        archivee = pd.read_csv(chemin)
+        archivee = archivee[archivee["indicator"] == INDICATEURS_SDMX["ngdp_rpch"]]
+        communes = archivee.merge(courant, on=["country_code", "year"])
+        if not communes.empty and ((communes["value"] - communes["valeur"]).abs() <= 1e-9).all():
+            return
+        raise RuntimeError(
+            f"Le flux courant ne sert plus l'édition {edition} archivée : c'est sans doute F{annee}, mais "
+            f"l'API n'a pas encore archivé {edition} sous son nom. Relancer une fois {edition} archivée par "
+            "l'API (ou produire_rapports.py --sans-editions-api en attendant).")
+    raise RuntimeError(
+        f"Édition courante du WEO ambiguë : depuis le {automne.isoformat()}, le flux "
+        f"courant peut porter {edition} ou F{annee}, qui s'étendent jusqu'à la même année, et {edition} "
+        f"n'est pas archivée pour trancher. Relancer une fois {edition} archivée par l'API (ou "
+        "produire_rapports.py --sans-editions-api en attendant).")
 
 
 def lire_flux(flux: str, indicateur_sdmx: str) -> pd.DataFrame:
@@ -179,7 +229,9 @@ def archiver_editions(noms: dict, dossier: str = ARCHIVE) -> list:
         if os.path.exists(chemin):
             continue
         donnees = lire_edition_complete(flux)
-        donnees.to_csv(chemin, index=False, compression="gzip")
+        # Écrite à côté puis renommée : une archive interrompue passerait pour complète
+        donnees.to_csv(chemin + ".partiel", index=False, compression="gzip")
+        os.replace(chemin + ".partiel", chemin)
         index = pd.concat([index[index["edition"] != edition], pd.DataFrame([{
             "edition": edition, "flux": flux, "extrait_le": date.today().isoformat(),
             "valeurs": len(donnees), "entites": donnees["country_code"].nunique(),
@@ -231,17 +283,22 @@ def archiver_metadonnees(noms: dict, dossier: str = ARCHIVE) -> list:
         if os.path.exists(chemin):
             continue
         meta = lire_metadonnees(flux, edition).assign(extrait_le=date.today().isoformat())
-        meta.to_csv(chemin, index=False, encoding="utf-8")
+        meta.to_csv(chemin + ".partiel", index=False, encoding="utf-8")
+        os.replace(chemin + ".partiel", chemin)
         ajoutees.append(edition)
         logging.info(f"-> Métadonnées de l'édition {edition} archivées ({flux}) : {len(meta)} entités.")
     return ajoutees
 
 
-def editions_servies() -> tuple:
-    """Éditions servies par l'API, nommées ({flux: édition}), et le flux courant (NGDP_RPCH)."""
+def editions_servies(archive: str = None) -> tuple:
+    """
+    Éditions servies par l'API, nommées ({flux: édition}), et le flux courant (NGDP_RPCH).
+    `archive` (par défaut `ARCHIVE`) : éditions déjà archivées, qui aident à dater le flux courant.
+    """
     flux = lister_flux()
     courant = lire_flux(FLUX_COURANT, INDICATEURS_SDMX["ngdp_rpch"]) if FLUX_COURANT in flux else None
-    noms = nommer_editions(flux, int(courant["year"].max()) if courant is not None else 0)
+    noms = nommer_editions(flux, int(courant["year"].max()) if courant is not None else 0,
+                           courant=courant, archive=archive or ARCHIVE)
     logging.info("Éditions servies par l'API : " + ", ".join(f"{n} ({f})" for f, n in sorted(noms.items(), key=lambda x: x[1])))
     return noms, courant
 
@@ -313,11 +370,11 @@ def main():
 
     dossier = os.path.dirname(args.classeur)
     complement = args.complement or os.path.join(dossier, "weo_editions_api.csv")
+    archive = args.archive or os.path.join(dossier, "weo_archive")
     try:
-        noms, courant = editions_servies()
+        noms, courant = editions_servies(archive)
         mettre_a_jour(args.classeur, complement, noms, courant)
         if not args.sans_archive:
-            archive = args.archive or os.path.join(dossier, "weo_archive")
             archiver_editions(noms, archive)
             archiver_metadonnees(noms, archive)
     except RuntimeError as e:

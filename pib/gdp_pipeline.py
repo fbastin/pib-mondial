@@ -697,9 +697,13 @@ def write_report(report: dict, data_dir: str, output_dir: str, rapport: dict) ->
         f"gdp_unified_{start_year}_{fcst_end}.csv": report["unified"],
         "gdp_country_summary.csv": report["summary"],
     }
-    # Croissance mondiale par habitant depuis 1961 : les récessions mondiales et leur fréquence
+    # Croissance mondiale par habitant depuis 1961 : les récessions mondiales et leur fréquence.
+    # Injoignable, celle d'un run précédent est retirée : l'évaluation la prendrait pour celle-ci
+    chemin_monde = os.path.join(processed_dir, "world_gdp_per_capita_growth.csv")
     if report.get("monde") is not None:
-        fichiers["world_gdp_per_capita_growth.csv"] = report["monde"].reset_index()
+        fichiers[os.path.basename(chemin_monde)] = report["monde"].reset_index()
+    elif os.path.exists(chemin_monde):
+        os.remove(chemin_monde)
     for nom, df in fichiers.items():
         df.to_csv(os.path.join(processed_dir, nom), index=False, encoding="utf-8-sig")
     logging.info(f"Fichiers CSV générés dans {processed_dir} : {', '.join(fichiers)}")

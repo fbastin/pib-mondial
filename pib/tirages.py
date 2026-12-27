@@ -368,7 +368,7 @@ def main():
     if manquants:
         logging.warning(f"Absents : {manquants}. Tirages omis.")
         return
-    niveaux = groupes_revenu.a_l_edition(pd.read_csv(chemins["niveaux"]), groupes_revenu.charger())
+    niveaux = groupes_revenu.a_l_edition(pd.read_csv(chemins["niveaux"]), groupes_revenu.charger_ou_arreter())
     scenarios = pd.read_csv(chemins["scenarios"])
     t = tirages(niveaux, pd.read_csv(chemins["bandes"]), scenarios, int(scenarios["year"].max()))
     chemin_positions = os.path.join(processed, FICHIER_POSITIONS)

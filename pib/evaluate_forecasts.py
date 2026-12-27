@@ -129,6 +129,11 @@ GRANDES_ECONOMIES = 20
 # d'apprentissage (voir `pib.calibration`).
 FICHIER_MONDE = "world_gdp_per_capita_growth.csv"
 
+# Fourchettes autour des projections du rapport (`evaluer_niveaux`) : à l'horizon de sa dernière
+# année, leur test rétrospectif, et à chaque horizon (les trajectoires de `pib.scenarios`)
+FICHIERS_FOURCHETTES = ("gdp_projection_bands.csv", "gdp_projection_bands_calibration.csv",
+                        "gdp_projection_bands_by_horizon.csv")
+
 # Test d'efficience : la droite est ajustée sans le 1 % de valeurs extrêmes de chaque côté
 # (croissances de guerre ou d'après-guerre, hors de portée de toute prévision)
 QUANTILES_ROGNAGE = (0.01, 0.99)
@@ -1059,6 +1064,8 @@ def main():
     if evaluation.empty:
         logging.error("Aucune projection exploitable.")
         sys.exit(1)
+    # Avant toute écriture : sans classement historique des revenus, l'étape s'arrête
+    groupes = groupes_revenu.charger_ou_arreter() if args.indicateur == INDICATEUR_NIVEAU else None
 
     processed = os.path.join(args.data_dir, "processed")
     os.makedirs(processed, exist_ok=True)
@@ -1081,9 +1088,17 @@ def main():
     logging.info("FMI face à la prévision naïve (croissance moyenne des années v−5 à v−2) :\n" + naif.to_string(index=False))
     efficience(evaluation).to_csv(
         os.path.join(processed, f"weo_forecast_efficiency_{args.indicateur}.csv"), index=False, encoding="utf-8-sig")
-    monde = synthese_par_horizon(evaluer_monde(base_complete))
-    if not monde.empty:
-        monde.to_csv(os.path.join(processed, f"weo_world_bias_{args.indicateur}.csv"), index=False, encoding="utf-8-sig")
+    # Sans agrégat World dans l'onglet, `evaluer_monde` rend un tableau sans colonnes, que
+    # `synthese_par_horizon` ne saurait lire ; le biais mondial d'un run précédent est retiré
+    evaluation_monde = evaluer_monde(base_complete)
+    monde = synthese_par_horizon(evaluation_monde) if not evaluation_monde.empty else pd.DataFrame()
+    sortie_monde = os.path.join(processed, f"weo_world_bias_{args.indicateur}.csv")
+    if monde.empty:
+        logging.info(f"Pas de prévision de l'agrégat World ({CODE_MONDE}) à évaluer : biais mondial omis.")
+        if os.path.exists(sortie_monde):
+            os.remove(sortie_monde)
+    else:
+        monde.to_csv(sortie_monde, index=False, encoding="utf-8-sig")
         logging.info("Agrégat World — biais par horizon :\n"
                      + monde[["reference", "horizon", "observations", "biais_moyen", "mediane",
                               "erreur_absolue_moyenne"]].to_string(index=False))
@@ -1096,11 +1111,15 @@ def main():
                         "typique se lit dans les colonnes `mediane` et `erreur_absolue_mediane`.")
 
     if args.indicateur == INDICATEUR_NIVEAU:
-        evaluer_niveaux(evaluation, base, args.data_dir, args.output_dir)
+        evaluer_niveaux(evaluation, base, args.data_dir, args.output_dir, groupes)
 
 
-def evaluer_niveaux(evaluation: pd.DataFrame, base: pd.DataFrame, data_dir: str, output_dir: str) -> None:
-    """Erreurs de niveau, leurs synthèses, et la fourchette autour des projections actuelles."""
+def evaluer_niveaux(evaluation: pd.DataFrame, base: pd.DataFrame, data_dir: str, output_dir: str,
+                    groupes: pd.DataFrame) -> None:
+    """
+    Erreurs de niveau, leurs synthèses, et la fourchette autour des projections actuelles.
+    `groupes` : classement historique des revenus (`groupes_revenu.charger`).
+    """
     processed = os.path.join(data_dir, "processed")
     niveaux = erreurs_de_niveau(evaluation)
     niveaux.to_csv(os.path.join(processed, "weo_level_evaluation_ngdp_rpch.csv"), index=False, encoding="utf-8-sig")
@@ -1123,7 +1142,12 @@ def evaluer_niveaux(evaluation: pd.DataFrame, base: pd.DataFrame, data_dir: str,
                                                              "recul_survenu_pct", "pire_annee_mediane_pct"]]
                      .to_string(index=False))
 
-    # Fourchettes autour des projections du rapport, à l'horizon de sa dernière année
+    # Fourchettes autour des projections du rapport, à l'horizon de sa dernière année. Celles
+    # d'un run précédent sont retirées d'abord : si elles ne peuvent être recalculées,
+    # `pib.scenarios` doit le voir, pas les prendre pour celles de ce rapport
+    for nom in FICHIERS_FOURCHETTES:
+        if os.path.exists(os.path.join(processed, nom)):
+            os.remove(os.path.join(processed, nom))
     synthese_csv = os.path.join(processed, "gdp_country_summary.csv")
     meta_json = os.path.join(data_dir, "extraction_metadata.json")
     if not (os.path.exists(synthese_csv) and os.path.exists(meta_json)):
@@ -1138,7 +1162,7 @@ def evaluer_niveaux(evaluation: pd.DataFrame, base: pd.DataFrame, data_dir: str,
         logging.warning(f"{FICHIER_MONDE} absent : probabilités de récession sans les crises mondiales à part.")
     # Cas passés classés selon le groupe de revenu connu à leur édition (voir `pib.groupes_revenu`) ;
     # les projections actuelles gardent leur groupe actuel, qui est celui connu aujourd'hui
-    niveaux_passes = groupes_revenu.a_l_edition(niveaux, groupes_revenu.charger())
+    niveaux_passes = groupes_revenu.a_l_edition(niveaux, groupes)
     fourchettes = fourchettes_projections(niveaux_passes, croissance_projetee_actuelle(base, annee_edition, horizon),
                                           pd.read_csv(synthese_csv), annee_fin, annee_edition, monde)
     if fourchettes.empty:

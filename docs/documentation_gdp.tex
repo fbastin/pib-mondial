@@ -225,7 +225,7 @@ Le FMI réorganisant régulièrement ses serveurs et publiant deux éditions par
 \subsection{Éditions Récentes: l'API SDMX du FMI}
 Le téléchargement manuel n'est plus nécessaire pour suivre les nouvelles éditions. L'API SDMX du FMI (\url{https://api.imf.org}), qui accepte les scripts, sert l'édition courante du WEO et quelques éditions archivées, aux valeurs du classeur (vérifié sur les éditions d'avril 2026 et d'octobre 2025, écart inférieur à $0{,}0005$ point) et avec les mêmes codes pays. Le script \texttt{update\_weo\_editions.py} ajoute les éditions absentes du classeur au fichier \texttt{weo\_editions\_api.csv} de \texttt{data/raw/}, cumulatif et versionné que l'évaluation lit en complément; pour une édition présente des deux côtés, le classeur fait foi.
 
-Le flux courant ne précise pas son édition. Elle est déduite de la plus récente archive --- l'édition d'avril 2026 étant archivée, le flux courant est celle d'octobre 2026 --- puis vérifiée: la dernière année servie doit valoir l'année de l'édition plus cinq. Faute de quoi le script s'arrête plutôt que de deviner.
+Le flux courant ne précise pas son édition. Elle est déduite de la plus récente archive --- l'édition d'avril 2026 étant archivée, le flux courant est celle d'octobre 2026 --- puis vérifiée: la dernière année servie doit valoir l'année de l'édition plus cinq. Faute de quoi le script s'arrête plutôt que de deviner. Après un automne, cette vérification ne suffit pas: le printemps et l'automne suivants s'étendent jusqu'à la même année. Si l'API sert l'automne avant d'archiver le printemps sous son nom, l'automne serait enregistré comme le printemps, une fois pour toutes. Le printemps n'est donc retenu qu'avant septembre, ou si le flux courant sert encore, valeur pour valeur, le printemps déjà archivé: deux éditions successives diffèrent pour presque tous les pays (206 sur 208 entre avril et octobre 2026).
 
 \paragraph{Archive des éditions complètes.} L'API ne sert que l'édition courante et les plus récentes (en octobre 2026: avril 2026 et octobre 2025). Chaque édition servie est donc archivée en entier dans \texttt{data/raw/weo\_archive/} --- tous pays, 145 indicateurs, PIB en dollars courants compris --- telle qu'elle a été servie la première fois, puis jamais réécrite. La base historique ne contenant que des taux, ces archives permettront, édition après édition, de mesurer aussi les erreurs sur le PIB en dollars courants. Les deux premières (octobre 2025 et avril 2026) datent du 29 septembre 2026, celle d'octobre 2026 du 16 octobre 2026.
 
@@ -350,7 +350,7 @@ Le champ \texttt{derniere\_mise\_a\_jour} reprend le \texttt{lastupdated} décla
 
 \section{Tests des Invariants}
 
-Le mode de défaillance de ce traitement n'est pas l'exception mais la valeur silencieusement fausse: une colonne vide, un classement trié sur le mauvais indicateur, un taux extrapolé au travers d'une année manquante. La suite \texttt{test\_gdp\_pipeline.py} (238 tests, sans accès réseau) fixe les propriétés correspondantes:
+Le mode de défaillance de ce traitement n'est pas l'exception mais la valeur silencieusement fausse: une colonne vide, un classement trié sur le mauvais indicateur, un taux extrapolé au travers d'une année manquante. La suite \texttt{test\_gdp\_pipeline.py} (269 tests, sans accès réseau) fixe les propriétés correspondantes:
 
 \begin{itemize}
     \item les agrégats sont absents des classements par pays;
@@ -362,18 +362,18 @@ Le mode de défaillance de ce traitement n'est pas l'exception mais la valeur si
     \item les intitulés de colonnes suivent les bornes du run, et des bornes incohérentes sont refusées;
     \item chaque rang est cohérent avec le niveau dont il dérive;
     \item un CAGR non calculable vaut \texttt{NaN} et non une valeur de repli;
-    \item une source injoignable interrompt la collecte, et une réponse paginée est lue en entier;
+    \item une source injoignable interrompt la collecte, et une réponse paginée est lue en entier; une étape qui ne peut produire ses sorties s'arrête en erreur, ou retire celles d'un run précédent, que la suite prendrait pour les siennes;
     \item la série lue en aval est celle du dernier run;
     \item la référence Banque Mondiale ne sert qu'à évaluer la croissance du PIB;
     \item le rapport de référence reste quasi complet, le plus récent s'y ajoute sans le remplacer, et un rapport devenu sans objet est supprimé;
     \item l'horizon de prévision suit l'édition du WEO, sans prolonger la série par des projections isolées;
-    \item une édition du WEO lue dans l'API n'est nommée que si l'horizon servi le confirme, le complément reste cumulatif et le classeur fait foi;
+    \item une édition du WEO lue dans l'API n'est nommée que si l'horizon servi le confirme, et, après un automne, que si la date ou l'archive du printemps la confirme; le complément reste cumulatif et le classeur fait foi;
     \item le biais pondéré suit les poids, l'intervalle de confiance est groupé par année visée, et le biais hors récessions les exclut bien;
     \item l'erreur de niveau enchaîne les croissances et s'interrompt au premier réalisé manquant;
     \item la fourchette des projections s'appuie sur la classe de croissance projetée et le groupe de revenu, sa calibration est vérifiée sur une période ultérieure, et ses bornes sont dans le bon sens;
     \item la pente d'efficience et la croissance cumulée projetée sont exactes;
     \item la prévision naïve n'utilise que ce que le FMI savait à l'édition, les éditions d'avril et d'octobre restent distinctes, et la croissance mondiale n'est comparée qu'à la ré-estimation du FMI;
-    \item chaque édition archivée l'est une seule fois, telle que servie;
+    \item chaque édition archivée l'est une seule fois, telle que servie, et un fichier interrompu ne passe jamais pour archivé;
     \item la pire année d'une période exclut l'année de l'édition et s'interrompt au premier réalisé manquant; les premières économies sont comptées par édition;
     \item une révision n'est calculée qu'entre éditions consécutives, et l'historique est contrôlé sur une année observée dans les deux éditions;
     \item le PIB en volume par habitant est le volume divisé par la population raccordée, observé comme projeté, et reste vide faute de population;
@@ -383,7 +383,7 @@ Le mode de défaillance de ce traitement n'est pas l'exception mais la valeur si
     \item les crises mondiales traitées à part ne reposent que sur les récessions et l'historique mondial connus à la date de l'édition;
     \item les scénarios pour le trafic ont des bornes dans le bon sens, suivent la croissance du pays à défaut de sa région, et leurs variantes de population ne touchent pas le passé observé;
     \item au-delà de l'horizon du FMI, la dérive ne connaît que les années publiées à la date de l'édition, la loi n'est ajustée que sur les horizons assez fournis, et la fourchette du pays se raccorde sans saut en 2031;
-    \item les cas passés sont classés selon le groupe de revenu publié avant leur édition, le groupe actuel à défaut;
+    \item les cas passés sont classés selon le groupe de revenu publié avant leur édition, le groupe actuel à défaut pour un pays non classé; sans le classement, l'étape s'arrête;
     \item la variante élargie des pays riches reprend les bornes retenues jusqu'à l'horizon du FMI, fige ensuite le milieu de la fourchette et ne descend pas sous son plancher, sans toucher les autres groupes;
     \item les erreurs de population portent sur les années postérieures à la révision, l'erreur de croissance écarte la population de départ, la taille du pays est celle que donnait la révision, le multiplicateur suit le tiers de largeur des bornes de l'ONU du pays, le même à tous les horizons, et les bornes calibrées ne sont jamais plus étroites que celles de l'ONU, ne se resserrent jamais ni ne s'appliquent au passé observé; le contrôle hors échantillon ne cale que sur les révisions et les années antérieures à sa coupure, et ne juge que les révisions suivantes;
     \item le classeur reconstruit depuis les CSV est celui du pipeline, cellule par cellule, fourchettes comprises, les flottants relus sans arrondi;
