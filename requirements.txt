@@ -1,7 +1,11 @@
 # Collecte et traitement
+# Minimums de pandas et numpy vérifiés par la CI (job « minimales », Python 3.12).
+# pandas 2.1 donne les mêmes valeurs, mais certaines lignes dans un autre ordre (ordre
+# des fusions corrigé en 2.2) ; 2.2.0 avertit à chaque import. Avant numpy 1.26, pas de
+# roue pour Python 3.12.
 requests>=2.28.0
-pandas>=2.0.0
-numpy>=1.24.0
+pandas>=2.2.1
+numpy>=1.26.0
 openpyxl>=3.1.0
 
 # Visualisation

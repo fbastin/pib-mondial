@@ -8,7 +8,20 @@ on:
 
 jobs:
   pytest:
+    name: pytest (versions ${{ matrix.versions }})
     runs-on: ubuntu-latest
+    # Dernières versions de pandas et numpy, et minimums déclarés dans requirements.txt :
+    # le code doit tourner sur les deux. Un échec de l'un n'interrompt pas l'autre.
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - versions: récentes
+            pandas: pandas
+            numpy: numpy
+          - versions: minimales
+            pandas: pandas==2.2.1
+            numpy: numpy==1.26.0
 
     steps:
       - uses: actions/checkout@v7
@@ -24,7 +37,7 @@ jobs:
       - name: Installer les dépendances
         run: |
           python -m pip install --upgrade pip
-          pip install pandas numpy requests openpyxl matplotlib seaborn plotly pytest
+          pip install "${{ matrix.pandas }}" "${{ matrix.numpy }}" requests openpyxl matplotlib seaborn plotly pytest
 
       # Les tests marqués `donnees` portent sur les CSV produits par le pipeline, qui
       # ne sont pas versionnés. Ils se sauteraient d'eux-mêmes ; on les écarte

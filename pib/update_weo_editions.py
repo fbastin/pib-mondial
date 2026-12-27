@@ -311,6 +311,16 @@ def editions_du_classeur(classeur: str, feuille: str) -> set:
     return {c.replace(feuille, "") for c in map(str, entetes) if c.endswith(feuille)}
 
 
+def _empiler(tables: list) -> pd.DataFrame:
+    """
+    Concatène en écartant les tables vides. pandas 2 les écartait de lui-même pour fixer
+    les types, avec un avertissement ; pandas 3 ne le fait plus. Les écarter ici donne
+    le même résultat sous les deux.
+    """
+    pleines = [t for t in tables if not t.empty]
+    return pd.concat(pleines, ignore_index=True) if pleines else tables[0]
+
+
 def mettre_a_jour(classeur: str = CLASSEUR, complement: str = COMPLEMENT,
                   noms: dict = None, courant: pd.DataFrame = None) -> dict:
     """
@@ -337,11 +347,11 @@ def mettre_a_jour(classeur: str = CLASSEUR, complement: str = COMPLEMENT,
             valeurs = valeurs[valeurs["year"].isin([annee + h for h in HORIZONS])]
             valeurs = valeurs.assign(indicateur=feuille, vintage=edition, flux=f,
                                      extrait_le=date.today().isoformat())
-            garde = pd.concat([garde[garde["vintage"] != edition], valeurs[COLONNES]], ignore_index=True)
+            garde = _empiler([garde[garde["vintage"] != edition], valeurs[COLONNES]])
             ajouts.setdefault(feuille, []).append(edition)
         morceaux.append(garde)
 
-    resultat = pd.concat(morceaux, ignore_index=True)[COLONNES]
+    resultat = _empiler(morceaux)[COLONNES]
     if resultat.empty and not os.path.exists(complement):
         logging.info("Le classeur contient déjà toutes les éditions servies par l'API : rien à ajouter.")
         return ajouts

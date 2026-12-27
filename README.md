@@ -598,7 +598,7 @@ Ce fichier désigne aussi la série du dernier run. Plusieurs `gdp_unified_<déb
 | Trafic et PIB : JSON-stat d'Eurostat décodé dans le bon ordre ; retard du trafic mesuré sur la tendance, écart de PIB réalisé moins projeté | Un trafic attribué au mauvais pays ou à la mauvaise année, ou une part expliquée de signe inversé |
 | Cas d'étude : estimation actuelle tirée de la dernière édition archivée ; reculs annoncés rapportés aux reculs survenus | Un « réalisé » qui n'est que l'estimation d'il y a deux ans, ou une part calculée à l'envers |
 
-Chaque invariant est **validé par mutation** : le défaut correspondant, réintroduit dans une copie du code, fait bien échouer la suite. Les tests marqués `donnees` contrôlent les CSV réellement produits et se sautent tant que le pipeline n'a pas tourné. Les tests tournent à chaque push (GitHub Actions).
+Chaque invariant est **validé par mutation** : le défaut correspondant, réintroduit dans une copie du code, fait bien échouer la suite. Les tests marqués `donnees` contrôlent les CSV réellement produits et se sautent tant que le pipeline n'a pas tourné. Les tests tournent à chaque push (GitHub Actions), avec les dernières versions de pandas et numpy et avec les minimums de `requirements.txt` (pandas 2.2.1, numpy 1.26.0).
 
 ---
 

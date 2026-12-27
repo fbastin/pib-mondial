@@ -18,7 +18,7 @@ Produit par `python produire_rapports.py`, ou seul par `python -m pib.scenarios 
 
 | Besoin | Où le prendre |
 |---|---|
-| Trajectoire centrale du PIB par habitant | `scenarios_pib_population.csv`, scénario `central_fmi` : `pib_reel_par_habitant_usd_2015` (volume, à préférer), ou `pib_par_habitant_usd_courants` (jusqu'en 2031, comme l'ancien fichier) |
+| Trajectoire centrale du PIB par habitant | `scenarios_pib_population.csv`, scénario `central_fmi` : `pib_reel_par_habitant_usd_2015` (volume, à préférer), ou `pib_par_habitant_usd_courants` (en dollars courants comme l'ancien fichier, jusqu'en 2031 au lieu de 2030) |
 | Fourchette à 80 % du PIB par habitant d'un pays | Scénarios `bas` et `haut`. Pour un pays riche après 2031, `bas_elargi` et `haut_elargi`, dont le haut ne suppose pas que l'optimisme passé du FMI continue de s'accumuler |
 | Population | `population_millions_centrale` ; fourchette : `population_millions_basse_calibree` et `…_haute_calibree` (celles de l'ONU sont trop étroites) |
 | Une crise mondiale | Scénario `crise_mondiale` ; la forme de la trajectoire dans `docs/cas_crise_2008.md` |
@@ -33,7 +33,14 @@ La chaîne du projet trafic lit le PIB par `julia/run/build_macro_series.jl --so
 
 **En attendant, rien à changer.** L'ancien fichier, figé au 29 septembre 2026, reste à sa place sur le Drive (`Transport Aerien/GDP/data/processed/gdp_unified_2000_2030.csv`). La commande du README du projet trafic fonctionne telle quelle. Il restera là jusqu'au passage au fichier stable, mais ne sera plus mis à jour. La procédure ci-dessous est aussi dans `Pour_Chama_PIB_projet_trafic.txt`, à côté du fichier.
 
-**Ce que le passage change : les projections.** L'ancien fichier porte l'édition d'avril 2026 du WEO ; `scenarios_pib_population.csv` (scénario `central_fmi`, colonne `pib_par_habitant_usd_courants`) suit l'édition en cours, celle d'octobre 2026 depuis le 16 octobre. Jusqu'en 2024, le PIB par habitant reste identique à `GDP_Per_Capita_USD` de l'ancien fichier, à l'arrondi près, et les années observées et projetées sont les mêmes. De 2025 à 2030, ce sont les projections d'octobre : sur 2026-2030, écart médian de 2,4 %, plus de 5 % pour 64 pays sur 184 ; en 2030, Canada +0,1 %, États-Unis +2,2 %, France −1,0 %, Royaume-Uni +0,2 %, Chine +4,1 %. L'année 2031 s'ajoute. Le nouveau fichier ne contient que les 185 pays du panel, sans agrégats (`WLD`, `EUU`…) ni pays hors panel (Liban, Sénégal, Venezuela, Taïwan…) ; `build_macro_series.jl` ne lit que le Canada.
+**Ce que le passage change : les projections.** L'ancien fichier porte l'édition d'avril 2026 du WEO ; `scenarios_pib_population.csv` (scénario `central_fmi`, colonne `pib_par_habitant_usd_courants`) suit l'édition en cours, celle d'octobre 2026 depuis le 16 octobre. Les chiffres qui suivent datent du 21 décembre 2026, sur l'édition d'octobre 2026. Ils ne sont pas mis à jour aux relances (`pib.chiffres_cles` ne les suit pas), et l'écart à l'ancien fichier grandira à chaque édition.
+
+- **Jusqu'en 2024,** le PIB par habitant reste identique à `GDP_Per_Capita_USD` de l'ancien fichier, à l'arrondi près. Sur les années présentes dans les deux fichiers, observées et projetées se répartissent de même (`is_forecast`).
+- **De 2025 à 2030,** ce sont les projections d'octobre. Sur 2026-2030, 183 pays sont comparables. L'écart, en valeur absolue, a pour médiane 2,4 % ; en tenant compte du signe, +0,6 % : octobre projette un peu plus haut qu'avril. Il dépasse 5 % au moins une année pour 64 pays, et en moyenne sur la période pour 43. En 2030 : Canada +0,1 %, États-Unis +2,2 %, France −1,0 %, Royaume-Uni +0,2 %, Chine +4,1 %.
+- **L'année 2031 s'ajoute,** sauf pour le Pakistan et la Bolivie.
+- **Trois pays font exception.** Le Sri Lanka (`LKA`), sans aucune projection dans l'ancien fichier, en a de 2025 à 2031. Le Pakistan (`PAK`) passe de la seule année 2025 à 2025-2026. Les projections de la Bolivie (`BOL`) s'arrêtent en 2026 dans les deux fichiers.
+
+Le nouveau fichier ne contient que les 185 pays du panel, sans agrégats (`WLD`, `EUU`…) ni les 30 pays et territoires hors panel (Liban, Sénégal, Venezuela, Taïwan…). Le projet trafic n'appelle aujourd'hui `build_macro_series.jl` que pour le Canada, et ses tests pour les États-Unis sur un fichier simulé. Le script accepte pourtant n'importe quel `--country` : après le passage, un pays hors panel y lèverait « Pays '…' absent du fichier ».
 
 **Procédure, une fois :**
 

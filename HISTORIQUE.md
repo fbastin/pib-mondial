@@ -5,6 +5,32 @@ L'usage courant est décrit dans le `README.md`, la méthode dans `documentation
 
 ---
 
+## 🐼 pandas 2 : le Minimum Déclaré Vérifié (27 Décembre 2026)
+
+`requirements.txt` déclarait pandas 2.0 et numpy 1.24, mais seul pandas 3 avait été essayé. Le minimum déclaré est désormais pandas 2.2.1 avec numpy 1.26.0. Un second job de la CI installe ces versions exactes, à côté des dernières.
+
+- **Pourquoi pas plus bas.** Sous Python 3.12, la version de la CI, pandas 2.0 et 2.1.0 n'ont pas de roue, ni numpy avant 1.26. pandas 2.1.1 passe les tests et donne les mêmes valeurs, mais deux fichiers sortent avec leurs lignes dans un autre ordre : `weo_edition_revisions.csv` et `population_projection_positions.csv`. pandas 2.2 a corrigé l'ordre des fusions (`merge`), que le code suppose. pandas 2.2.0 avertit à chaque import (pyarrow).
+- **Vérifié sur les données.** Les étapes hors réseau de la chaîne, de `evaluate_forecasts` à `export_terre`, ont été relancées sur deux copies des données, l'une sous pandas 2.2.1 et numpy 1.26.0, l'autre sous pandas 3.0.5 et numpy 2.5.2, avec les mêmes bibliothèques graphiques. 44 fichiers produits sont identiques à l'octet, graphiques et page de résultats compris. Deux autres ne diffèrent que dans les derniers chiffres (écart relatif de 1e-15 : `gdp_long_horizon_bands.csv`, `gdp_long_horizon_law.csv`). Le tableau de bord interactif ne diffère que par l'identifiant aléatoire que plotly tire à chaque génération.
+- **Un test échouait sous pandas 2** (`test_multiplicateurs_portent_la_couverture_a_80`) : 80 cas sur 101 dans les bornes au lieu de 81. Les deux cas extrêmes tombent exactement sur les bornes ajustées. Ils y entrent ou non selon le dernier bit du multiplicateur, 1,5 sous pandas 3 et 1,4999999999999998 sous pandas 2. Le code n'est pas en cause : le test accepte maintenant 80 % à un cas près.
+- **Deux avertissements de pandas 2.** `pd.concat` avec une table vide (`update_weo_editions`) : les tables vides sont désormais écartées avant, ce qui donne les mêmes types sous pandas 2 et 3. `fillna` qui convertissait le drapeau d'agrégat en booléens (`gdp_pipeline`) : `where` le laisse tel quel, comme pandas 3 ; tous ses usages passent par `astype(bool)`.
+
+270 tests, sans avertissement, sous pandas 2.2.1, 2.2.3 et 3.0.5, et dans la CI sous la dernière version.
+
+---
+
+## 📝 Note Trafic : Chiffres Précisés (27 Décembre 2026)
+
+L'entrée du 30 septembre disait que le passage du projet trafic au fichier stable ne changeait aucun chiffre. C'était vrai alors, mais plus depuis la relance du 16 octobre, et le journal ne l'avait pas consigné. Le passage change les projections de 2025 à 2030, qui suivent l'édition en cours. `docs/scenarios_trafic.md` le dit depuis le 21 décembre ; ses chiffres sont maintenant précisés.
+
+- **L'écart médian de 2,4 %** est pris en valeur absolue. En tenant compte du signe, il vaut +0,6 %.
+- **Le dénominateur** est 183 pays et non 184 : sur 2026-2030, le Sri Lanka n'a pas de projection dans l'ancien fichier. Les « 64 pays » dépassent 5 % au moins une année ; 43 en moyenne sur la période.
+- **Trois exceptions sont nommées.** Le Sri Lanka gagne ses projections. Le Pakistan passe de 2025 à 2025-2026. La Bolivie s'arrête en 2026 dans les deux fichiers. Ni le Pakistan ni la Bolivie n'ont 2031.
+- **La date est explicite.** La comparaison date du 21 décembre 2026 et ne suit pas les relances.
+- **`build_macro_series.jl`** accepte n'importe quel pays, et pas seulement le Canada : un pays hors panel y lèverait une erreur après le passage.
+- Dans le tableau « En bref », l'ancien fichier allait jusqu'en 2030, pas 2031.
+
+---
+
 ## 🩹 Évaluation lancée seule (27 Décembre 2026)
 
 Lancée sans série unifiée (avant tout run du pipeline, ou sur un autre `--data-dir`), `pib.evaluate_forecasts` s'arrêtait dans `erreurs_de_niveau`. La référence Banque Mondiale et les poids, absents, étaient des tables vides sans types : jointes à l'évaluation, elles y laissaient des colonnes d'objets, sur lesquelles `np.log1p` échoue. Elles sont maintenant typées (`_table_vide`). L'évaluation va à son terme sur la ré-estimation du FMI ; sur les données du dépôt, ses sorties ne changent pas, pour la croissance, l'inflation et la balance courante.
@@ -206,7 +232,7 @@ Les scénarios prolongeaient la population par la variante médiane de l'ONU, av
 
 ## 🔌 Le Projet Trafic Garde l'Ancien Fichier, le Temps de Migrer (30 Septembre 2026)
 
-La chaîne du projet trafic (`build_macro_series.jl`) lit `gdp_unified_2000_2030.csv`, que le passage à l'horizon 2031 a remplacé. L'ancien fichier, figé au 29 septembre 2026, est remis sur le Drive à son chemin d'origine, le temps que le projet trafic passe au fichier stable `scenarios_pib_population.csv`. Rien ne change dans les chiffres : `GDP_Per_Capita_USD` y est identique sur toutes les années communes. La procédure, une adaptation de cinq lignes vérifiée sur une copie du script, est dans `docs/scenarios_trafic.md`.
+La chaîne du projet trafic (`build_macro_series.jl`) lit `gdp_unified_2000_2030.csv`, que le passage à l'horizon 2031 a remplacé. L'ancien fichier, figé au 29 septembre 2026, est remis sur le Drive à son chemin d'origine, le temps que le projet trafic passe au fichier stable `scenarios_pib_population.csv`. Rien ne change dans les chiffres à cette date : `GDP_Per_Capita_USD` y est identique sur toutes les années communes (plus vrai depuis la relance du 16 octobre : voir l'entrée du 27 décembre 2026). La procédure, une adaptation de cinq lignes vérifiée sur une copie du script, est dans `docs/scenarios_trafic.md`.
 
 ## 🎲 Trajectoires Conjointes pour Agréger des Marchés (30 Septembre 2026)
 

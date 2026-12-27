@@ -139,7 +139,10 @@ def build_unified_dataset(hist_df: pd.DataFrame, fcst_df: pd.DataFrame) -> pd.Da
         .drop_duplicates(subset=["country_code"])
         .set_index("country_code")["is_aggregate"]
     )
-    unified["is_aggregate"] = unified["country_code"].map(canonical_flags).fillna(unified["is_aggregate"])
+    # `where` plutôt que `fillna` : pandas 2 convertissait le résultat en booléens, avec un
+    # avertissement ; pandas 3 le garde tel quel. Les usages passent tous par `astype(bool)`.
+    drapeau = unified["country_code"].map(canonical_flags)
+    unified["is_aggregate"] = drapeau.where(drapeau.notna(), unified["is_aggregate"])
 
     # Groupe de revenu : fourni par la Banque Mondiale, étendu aux années de prévision
     if "income_group" in unified.columns:

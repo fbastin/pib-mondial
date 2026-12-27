@@ -2295,7 +2295,9 @@ class TestPopulationONU:
         assert k.loc[5, "k_haut_observe"] == pytest.approx(2.5)
         assert k.loc[30, "k_bas"] == pytest.approx(1.5, abs=1e-6)               # extrapolé, constant
         assert k.loc[30, "k_haut"] == pytest.approx(2.5, abs=1e-6)
-        assert k.loc[5, "part_dans_bornes_calibrees"] == pytest.approx(81 / 101)
+        # 80 % à un cas près : les cas situés exactement sur les bornes (z = −1,5 et 2,5) y entrent
+        # ou non selon le dernier bit du multiplicateur ajusté, qui varie avec numpy et pandas
+        assert k.loc[5, "part_dans_bornes_calibrees"] == pytest.approx(0.8, abs=1 / 101)
 
     def test_tiers_de_largeur_des_bornes_de_l_onu(self):
         from pib.population import bornes_actuelles
