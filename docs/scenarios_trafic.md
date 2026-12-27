@@ -8,7 +8,7 @@ Produit par `python produire_rapports.py`, ou seul par `python -m pib.scenarios 
 |---|---|
 | `scenarios_pib_population.csv` | Une ligne par pays, année (de 2000 à 2050) et scénario |
 | `scenarios_pib_population_pays.csv` | Par pays : zone de croissance de long terme, origine des bornes au-delà de 2031, bornes et probabilités de recul d'ici 2031 |
-| `scenarios_pib_population_sources.json` | Sources et paramètres |
+| `scenarios_pib_population_sources.json` | Sources et paramètres, dont l'édition du WEO suivie et la date d'extraction (clé `fmi`) |
 | `scenarios_pib_tirages.csv` | 61 trajectoires conjointes de tous les pays, PIB par habitant et population, de 2026 à 2050 (`python -m pib.tirages`) |
 | `scenarios_pib_tirages_controle.csv` | Contrôle des tirages : part sous `bas` et au-dessus de `haut` par pays ; quantiles de quelques agrégats contre la somme des bornes |
 
@@ -60,7 +60,7 @@ Le nouveau fichier ne contient que les 185 pays du panel, sans agrégats (`WLD`,
 
 3. Vérifier : `--country CAN --years 2005-2020` donne, comme avant, 16 années, de 36 384 à 52 670 $ par habitant.
 
-**Ensuite, à chaque édition du WEO, plus rien à changer.** La chaîne de ce dépôt est relancée (`python produire_rapports.py`). Le Drive est mis à jour sous le même nom. Il suffit de relancer `build_macro_series.jl` : les projections, et les années récentes révisées, suivent la nouvelle édition.
+**Ensuite, à chaque édition du WEO, plus rien à changer.** La chaîne de ce dépôt est relancée (`python produire_rapports.py`). Le Drive est mis à jour sous le même nom. Il suffit de relancer `build_macro_series.jl` : les projections, et les années récentes révisées, suivent la nouvelle édition. L'édition suivie est indiquée dans `scenarios_pib_population_sources.json`, à côté du fichier (clé `fmi` : édition et date d'extraction) ; la noter avec les résultats permet de les expliquer ou de les reproduire.
 
 **Pour aller plus loin, dans un second temps :**
 - **Le PIB en volume par habitant** (`pib_reel_par_habitant_usd_2015`) plutôt qu'en dollars courants, comme le recommande la section « Pour la méthode de Kenza ». Remplacer `pib_par_habitant_usd_courants` dans l'adaptation ci-dessus ; les prix normalisés changent, le modèle est donc à recaler.

@@ -350,7 +350,7 @@ Le champ \texttt{derniere\_mise\_a\_jour} reprend le \texttt{lastupdated} décla
 
 \section{Tests des Invariants}
 
-Le mode de défaillance de ce traitement n'est pas l'exception mais la valeur silencieusement fausse: une colonne vide, un classement trié sur le mauvais indicateur, un taux extrapolé au travers d'une année manquante. La suite \texttt{test\_gdp\_pipeline.py} (270 tests, sans accès réseau) fixe les propriétés correspondantes:
+Le mode de défaillance de ce traitement n'est pas l'exception mais la valeur silencieusement fausse: une colonne vide, un classement trié sur le mauvais indicateur, un taux extrapolé au travers d'une année manquante. La suite \texttt{test\_gdp\_pipeline.py} (272 tests, sans accès réseau) fixe les propriétés correspondantes:
 
 \begin{itemize}
     \item les agrégats sont absents des classements par pays;
@@ -381,7 +381,7 @@ Le mode de défaillance de ce traitement n'est pas l'exception mais la valeur si
     \item le trafic d'Eurostat est attribué au bon pays et à la bonne année, et la part du retard du trafic expliquée par le PIB a le bon signe;
     \item la calibration en temps réel n'utilise aucune erreur encore inconnue à la date de l'édition, et ses scores sont exacts;
     \item les crises mondiales traitées à part ne reposent que sur les récessions et l'historique mondial connus à la date de l'édition;
-    \item les scénarios pour le trafic ont des bornes dans le bon sens, suivent la croissance du pays à défaut de sa région, et leurs variantes de population ne touchent pas le passé observé;
+    \item les scénarios pour le trafic ont des bornes dans le bon sens, suivent la croissance du pays à défaut de sa région, leurs variantes de population ne touchent pas le passé observé, et leurs sources nomment l'édition du WEO suivie;
     \item au-delà de l'horizon du FMI, la dérive ne connaît que les années publiées à la date de l'édition, la loi n'est ajustée que sur les horizons assez fournis, et la fourchette du pays se raccorde sans saut en 2031;
     \item les cas passés sont classés selon le groupe de revenu publié avant leur édition, le groupe actuel à défaut pour un pays non classé; sans le classement, l'étape s'arrête;
     \item la variante élargie des pays riches reprend les bornes retenues jusqu'à l'horizon du FMI, fige ensuite le milieu de la fourchette et ne descend pas sous son plancher, sans toucher les autres groupes;

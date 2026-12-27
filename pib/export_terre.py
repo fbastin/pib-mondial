@@ -50,7 +50,7 @@ from datetime import datetime
 import pandas as pd
 
 from pib.gdp_pipeline import unified_csv_path
-from pib.scenarios import CACHE, FICHIER_WPP, FICHIER_BORNES_POPULATION
+from pib.scenarios import CACHE, FICHIER_WPP, FICHIER_BORNES_POPULATION, derniere_edition_weo
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(levelname)s - %(message)s")
 
@@ -201,19 +201,6 @@ def ecrire(contenu: dict, chemin: str) -> bool:
         f.write(texte)
     os.replace(chemin + ".partiel", chemin)
     return True
-
-
-def derniere_edition_weo(data_dir: str):
-    """Dernière édition du WEO archivée, en clair (« octobre 2026 »), ou `None`."""
-    index = os.path.join(data_dir, "raw", "weo_archive", "index.csv")
-    if not os.path.exists(index):
-        return None
-    editions = pd.read_csv(index)["edition"].astype(str)
-    editions = editions[editions.str.fullmatch(r"[SF]\d{4}")]
-    if editions.empty:
-        return None
-    code = max(editions, key=lambda e: (int(e[1:]), e[0] == "F"))
-    return f"{'avril' if code[0] == 'S' else 'octobre'} {code[1:]}"
 
 
 def main():

@@ -80,7 +80,7 @@ import numpy as np
 import pandas as pd
 import requests
 
-from pib.gdp_pipeline import unified_csv_path
+from pib.gdp_pipeline import SOUS_DOSSIER_RECENT, unified_csv_path
 from pib.http_utils import get_json
 from pib.long_terme import ANNEES_MIN, FICHIER_BANDES, H_FMI, TOUS, elargissement
 
@@ -351,6 +351,41 @@ def construire_scenarios(unifie: pd.DataFrame, bandes: pd.DataFrame, ocde: pd.Da
     return table, pd.DataFrame(fiches)
 
 
+def derniere_edition_weo(data_dir: str):
+    """
+    Dernière édition du WEO archivée par `pib.update_weo_editions`, en clair (« octobre 2026 »),
+    ou `None`. L'archive est commune aux deux rapports : celui des données les plus récentes la
+    lit dans le dossier parent.
+    """
+    dossier = os.path.normpath(data_dir)
+    if os.path.basename(dossier) == SOUS_DOSSIER_RECENT and not os.path.isdir(os.path.join(dossier, "raw")):
+        dossier = os.path.dirname(dossier)
+    index = os.path.join(dossier, "raw", "weo_archive", "index.csv")
+    if not os.path.exists(index):
+        return None
+    editions = pd.read_csv(index)["edition"].astype(str)
+    editions = editions[editions.str.fullmatch(r"[SF]\d{4}")]
+    if editions.empty:
+        return None
+    code = max(editions, key=lambda e: (int(e[1:]), e[0] == "F"))
+    return f"{'avril' if code[0] == 'S' else 'octobre'} {code[1:]}"
+
+
+def source_fmi(data_dir: str) -> dict:
+    """
+    Ce que suivent les projections du FMI : l'édition du WEO, la dernière archivée (celle
+    d'`export/terre.json`), et la date d'extraction, l'API DataMapper n'exposant pas l'édition.
+    `None` pour ce qui manque.
+    """
+    meta = os.path.join(data_dir, "extraction_metadata.json")
+    date_extraction = None
+    if os.path.exists(meta):
+        with open(meta, encoding="utf-8") as f:
+            date_extraction = json.load(f).get("date_extraction")
+    return {"source": "World Economic Outlook (API DataMapper)", "edition": derniere_edition_weo(data_dir),
+            "date_extraction": date_extraction}
+
+
 def main():
     parser = argparse.ArgumentParser(description="Scénarios de PIB par habitant et de population pour le projet trafic.")
     parser.add_argument("--data-dir", type=str, default="data")
@@ -400,7 +435,8 @@ def main():
     table.round(4).to_csv(os.path.join(processed, "scenarios_pib_population.csv"), index=False, encoding="utf-8-sig")
     fiches.to_csv(os.path.join(processed, "scenarios_pib_population_pays.csv"), index=False, encoding="utf-8-sig")
     with open(os.path.join(processed, "scenarios_pib_population_sources.json"), "w", encoding="utf-8") as f:
-        json.dump({"ocde": {"flux": "OECD.ECO.MAD:DSD_EO_LTB@DF_EO_LTB(1.0)", "mesure": "GDPVTRD_CAP",
+        json.dump({"fmi": source_fmi(args.data_dir),
+                   "ocde": {"flux": "OECD.ECO.MAD:DSD_EO_LTB@DF_EO_LTB(1.0)", "mesure": "GDPVTRD_CAP",
                             "scenario_central": SCENARIO_OCDE_CENTRAL, "url": OCDE},
                    "onu": {"source": "World Population Prospects 2024", "variantes": VARIANTES_WPP, "url": WPP},
                    "population_calibree": (

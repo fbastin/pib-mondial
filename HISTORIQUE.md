@@ -5,6 +5,19 @@ L'usage courant est décrit dans le `README.md`, la méthode dans `documentation
 
 ---
 
+## 🏷️ Les Scénarios Nomment l'Édition du FMI (27 Décembre 2026)
+
+La note trafic dit que `scenarios_pib_population.csv` suit l'édition en cours du WEO et change à chaque relance. Mais rien, dans les fichiers livrés, ne disait laquelle : `scenarios_pib_population_sources.json` ne citait que l'OCDE et l'ONU. Après la relance d'avril 2027, le projet trafic n'aurait pu dire si ses résultats venaient de l'édition d'octobre 2026 ou d'avril 2027.
+
+- **Nouvelle clé `fmi`** dans `scenarios_pib_population_sources.json`. Elle donne l'édition (« octobre 2026 »), la dernière archivée par `pib.update_weo_editions`, la même que dans `export/terre.json`. Elle donne aussi la date d'extraction, car l'API DataMapper n'expose pas l'édition. Le rapport des données les plus récentes lit l'archive du dossier parent.
+- `derniere_edition_weo` passe de `pib.export_terre` à `pib.scenarios`, que les deux exports partagent.
+- Régénérés sur les données du dépôt, les CSV des scénarios des deux rapports sont identiques à l'octet ; seul le JSON gagne la clé.
+- La note trafic et `Pour_Chama_PIB_projet_trafic.txt` disent où lire l'édition.
+
+272 tests ; trois mutations (archive du dossier parent ignorée, date non lue, clé absente du fichier écrit), rattrapées.
+
+---
+
 ## 🐼 pandas 2 : le Minimum Déclaré Vérifié (27 Décembre 2026)
 
 `requirements.txt` déclarait pandas 2.0 et numpy 1.24, mais seul pandas 3 avait été essayé. Le minimum déclaré est désormais pandas 2.2.1 avec numpy 1.26.0. Un second job de la CI installe ces versions exactes, à côté des dernières.

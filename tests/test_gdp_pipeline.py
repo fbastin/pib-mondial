@@ -1862,6 +1862,25 @@ class TestScenariosPourLeTrafic:
         assert pib[(2028, "bas")] == pytest.approx(104.0 * 1.01 ** 2 * 0.8 * 1.10 / 1.14)
 
 
+    def test_edition_du_fmi_dans_les_sources(self, tmp_path):
+        """
+        Les sources des scénarios nomment l'édition du WEO et la date d'extraction : après une
+        relance, on sait quelle édition le fichier livré suit. Le rapport des données les plus
+        récentes, sans archive à lui, lit celle du dossier parent.
+        """
+        from pib import scenarios
+        recent = tmp_path / "plus_recent"
+        recent.mkdir()
+        assert scenarios.source_fmi(str(tmp_path)) == {"source": "World Economic Outlook (API DataMapper)",
+                                                      "edition": None, "date_extraction": None}
+        os.makedirs(tmp_path / "raw" / "weo_archive")
+        pd.DataFrame({"edition": ["F2025", "S2026", "F2026"]}).to_csv(tmp_path / "raw" / "weo_archive" / "index.csv",
+                                                                      index=False)
+        for dossier in (tmp_path, recent):
+            (dossier / "extraction_metadata.json").write_text('{"date_extraction": "2026-10-16T21:54:52-04:00"}')
+            source = scenarios.source_fmi(str(dossier))
+            assert (source["edition"], source["date_extraction"]) == ("octobre 2026", "2026-10-16T21:54:52-04:00")
+
     def test_echec_arrete_la_chaine(self, tmp_path, monkeypatch):
         """
         Sans fourchettes ou sans source, l'étape sort en erreur : `produire_rapports` s'arrête
@@ -3516,3 +3535,15 @@ class TestFichiersProduits:
         derniere = d[~d["is_forecast"].astype(bool)]["year"].max()
         hab = d[d["year"] == derniere].set_index("country_code")["GDP_Real_Per_Capita_USD_2015"]
         assert 40_000 < hab["USA"] < 90_000 and 1_000 < hab["IND"] < 5_000
+
+    def test_sources_des_scenarios_nomment_l_edition_du_fmi(self, fichiers):
+        """Le fichier livré au projet trafic dit quelle édition du WEO il suit : celle de terre.json."""
+        from pib.scenarios import derniere_edition_weo
+        chemin = os.path.join(PROCESSED, "scenarios_pib_population_sources.json")
+        if not os.path.exists(chemin):
+            pytest.skip("scénarios non produits")
+        with open(chemin, encoding="utf-8") as f:
+            fmi = json.load(f)["fmi"]
+        with open(os.path.join("data", "extraction_metadata.json"), encoding="utf-8") as f:
+            assert fmi["date_extraction"] == json.load(f)["date_extraction"]
+        assert fmi["edition"] == derniere_edition_weo("data")
