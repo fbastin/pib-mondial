@@ -5,6 +5,14 @@ L'usage courant est décrit dans le `README.md`, la méthode dans `documentation
 
 ---
 
+## 🩹 Évaluation lancée seule (27 Décembre 2026)
+
+Lancée sans série unifiée (avant tout run du pipeline, ou sur un autre `--data-dir`), `pib.evaluate_forecasts` s'arrêtait dans `erreurs_de_niveau`. La référence Banque Mondiale et les poids, absents, étaient des tables vides sans types : jointes à l'évaluation, elles y laissaient des colonnes d'objets, sur lesquelles `np.log1p` échoue. Elles sont maintenant typées (`_table_vide`). L'évaluation va à son terme sur la ré-estimation du FMI ; sur les données du dépôt, ses sorties ne changent pas, pour la croissance, l'inflation et la balance courante.
+
+270 tests.
+
+---
+
 ## 🧹 Avertissements de pandas 3.1 et de GitHub Actions (27 Décembre 2026)
 
 La CI installe la dernière version de pandas, la 3.1.2, qui déprécie deux usages du dépôt. Elle signalait 364 avertissements.

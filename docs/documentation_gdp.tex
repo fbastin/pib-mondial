@@ -350,7 +350,7 @@ Le champ \texttt{derniere\_mise\_a\_jour} reprend le \texttt{lastupdated} décla
 
 \section{Tests des Invariants}
 
-Le mode de défaillance de ce traitement n'est pas l'exception mais la valeur silencieusement fausse: une colonne vide, un classement trié sur le mauvais indicateur, un taux extrapolé au travers d'une année manquante. La suite \texttt{test\_gdp\_pipeline.py} (269 tests, sans accès réseau) fixe les propriétés correspondantes:
+Le mode de défaillance de ce traitement n'est pas l'exception mais la valeur silencieusement fausse: une colonne vide, un classement trié sur le mauvais indicateur, un taux extrapolé au travers d'une année manquante. La suite \texttt{test\_gdp\_pipeline.py} (270 tests, sans accès réseau) fixe les propriétés correspondantes:
 
 \begin{itemize}
     \item les agrégats sont absents des classements par pays;
@@ -364,7 +364,7 @@ Le mode de défaillance de ce traitement n'est pas l'exception mais la valeur si
     \item un CAGR non calculable vaut \texttt{NaN} et non une valeur de repli;
     \item une source injoignable interrompt la collecte, et une réponse paginée est lue en entier; une étape qui ne peut produire ses sorties s'arrête en erreur, ou retire celles d'un run précédent, que la suite prendrait pour les siennes;
     \item la série lue en aval est celle du dernier run;
-    \item la référence Banque Mondiale ne sert qu'à évaluer la croissance du PIB;
+    \item la référence Banque Mondiale ne sert qu'à évaluer la croissance du PIB, et sans série unifiée l'évaluation va à son terme sur la seule ré-estimation du FMI;
     \item le rapport de référence reste quasi complet, le plus récent s'y ajoute sans le remplacer, et un rapport devenu sans objet est supprimé;
     \item l'horizon de prévision suit l'édition du WEO, sans prolonger la série par des projections isolées;
     \item une édition du WEO lue dans l'API n'est nommée que si l'horizon servi le confirme, et, après un automne, que si la date ou l'archive du printemps la confirme; le complément reste cumulatif et le classeur fait foi;

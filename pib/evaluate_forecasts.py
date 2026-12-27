@@ -271,7 +271,7 @@ def realise_selon_banque_mondiale(data_dir: str = "data",
     Cette référence n'existe que pour la croissance du PIB : pour un autre indicateur, la
     table retournée est vide et seule la référence FMI est calculée.
     """
-    vide = pd.DataFrame(columns=["country_code", "year", "realise_bm"])
+    vide = _table_vide(country_code=object, year="int64", realise_bm=float)
     if indicateur != INDICATEUR_BANQUE_MONDIALE:
         logging.info(f"Pas de série Banque Mondiale équivalente à « {indicateur} » : "
                      "seule la référence FMI est calculée.")
@@ -288,14 +288,23 @@ def realise_selon_banque_mondiale(data_dir: str = "data",
             .dropna(subset=["realise_bm"]))
 
 
+def _table_vide(**colonnes) -> pd.DataFrame:
+    """
+    Table vide aux colonnes typées. Sans types, elles seraient des objets : jointes à
+    l'évaluation, elles y rendraient la référence et les poids non numériques
+    (`erreurs_de_niveau` échouait sur `np.log1p`).
+    """
+    return pd.DataFrame({nom: pd.Series(dtype=type_) for nom, type_ in colonnes.items()})
+
+
 def contexte_pays(data_dir: str) -> tuple:
     """
     Poids et groupes tirés de la série du pipeline : PIB nominal observé par pays et
     année (Banque Mondiale, milliards USD), et groupe de revenu de chaque pays.
     Tables vides si la série, ou la colonne, est absente.
     """
-    poids = pd.DataFrame(columns=["country_code", "year", "poids_pib"])
-    groupes = pd.DataFrame(columns=["country_code", "income_group"])
+    poids = _table_vide(country_code=object, year="int64", poids_pib=float)
+    groupes = _table_vide(country_code=object, income_group=object)
     unifie = serie_unifiee(data_dir)
     if unifie is None:
         return poids, groupes

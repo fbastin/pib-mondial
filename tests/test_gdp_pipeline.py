@@ -1018,6 +1018,24 @@ class TestBaseHistoriqueWEO:
         assert (processed / "weo_forecast_bias_bca_gdp_bp6.csv").exists()
         assert not ancien.exists()
 
+    def test_evaluation_seule_sans_serie_du_pipeline(self, tmp_path, monkeypatch):
+        """
+        Lancée seule, sans série unifiée, l'évaluation n'a ni référence Banque Mondiale ni
+        poids : elle va à son terme sur la ré-estimation du FMI, erreurs de niveau comprises
+        (`erreurs_de_niveau` échouait sur la référence vide, de type objet).
+        """
+        import sys
+        from pib import evaluate_forecasts, groupes_revenu
+        monkeypatch.setattr(groupes_revenu, "charger_ou_arreter", lambda chemin=None: None)
+        monkeypatch.setattr(sys, "argv", ["evaluate_forecasts", "--data-dir", str(tmp_path / "data"),
+                                          "--output-dir", str(tmp_path / "outputs"),
+                                          "--classeur", str(self._classeur(tmp_path))])
+        evaluate_forecasts.main()
+        processed = tmp_path / "data" / "processed"
+        evaluation = pd.read_csv(processed / "weo_forecast_evaluation_ngdp_rpch.csv")
+        assert evaluation["erreur_vs_fmi"].notna().any() and evaluation["erreur_vs_bm"].isna().all()
+        assert (processed / "weo_level_evaluation_ngdp_rpch.csv").exists()
+
     def test_classeur_absent_signale_clairement(self, tmp_path):
         from pib.evaluate_forecasts import lire_base_historique
         with pytest.raises(FileNotFoundError, match="LISEZ-MOI"):

@@ -165,7 +165,7 @@ jupyter nbconvert --to html --execute --ExecutePreprocessor.kernel_name=julia-1.
 ### Tests
 
 ```bash
-pytest                      # 269 tests, sans accès réseau
+pytest                      # 270 tests, sans accès réseau
 pytest -m "not donnees"     # sans les contrôles sur les fichiers produits
 ```
 
@@ -551,7 +551,7 @@ Ce fichier désigne aussi la série du dernier run. Plusieurs `gdp_unified_<déb
 
 ## ✅ Tests des invariants
 
-269 tests, dans `tests/`, sans accès réseau. Ils portent sur les propriétés que les défauts rencontrés violaient **sans lever d'erreur** — le mode de défaillance de ce projet est la colonne vide ou le classement faux, pas l'exception :
+270 tests, dans `tests/`, sans accès réseau. Ils portent sur les propriétés que les défauts rencontrés violaient **sans lever d'erreur** — le mode de défaillance de ce projet est la colonne vide ou le classement faux, pas l'exception :
 
 | Invariant | Ce qu'il empêche |
 |---|---|
@@ -566,7 +566,7 @@ Ce fichier désigne aussi la série du dernier run. Plusieurs `gdp_unified_<déb
 | Le CAGR vaut `NaN` s'il n'est pas calculable | Un taux inventé sur un PIB nul ou manquant |
 | Une source injoignable interrompt la collecte | Une colonne vide, ou des agrégats classés comme pays |
 | La série lue est celle du dernier run | Un graphique ou une évaluation bâtis sur un autre run |
-| La référence Banque Mondiale ne sert qu'à la croissance | Une inflation projetée comparée à la croissance observée |
+| La référence Banque Mondiale ne sert qu'à la croissance ; sans série unifiée, l'évaluation va à son terme sur la seule ré-estimation du FMI | Une inflation projetée comparée à la croissance observée, ou une évaluation lancée seule qui plante |
 | Le rapport de référence reste quasi complet, le plus récent s'y ajoute sans le remplacer | Un classement privé des Émirats faute de donnée 2025, ou un rapport périmé laissé en place |
 | L'horizon suit l'édition du WEO, sans projection isolée | Une année projetée téléchargée puis écartée, ou une série prolongée par un seul pays |
 | Une édition lue dans l'API n'est nommée que si l'horizon servi le confirme, et, après un automne, que si la date ou l'archive du printemps la confirme ; complément cumulatif, classeur prioritaire | Des prévisions d'octobre attribuées à avril, ou une édition perdue quand l'API cesse de la servir |
